@@ -141,7 +141,7 @@ function showJob(i: number): void {
     t.classList.toggle('on', k === i);
     t.setAttribute('aria-selected', String(k === i));
   });
-  panel.innerHTML = `<span class="when">${j.when}</span><h3>${j.title}</h3><p class="muted">${j.org} · ${j.where}</p>
+  panel.innerHTML = `<h3>${j.title}</h3><p class="muted">${j.org} · ${j.where}</p>
     <ul>${j.pts.map((p, k) => `<li style="animation-delay:${120 + k * 90}ms">${p}</li>`).join('')}</ul>
     <div class="tags">${j.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>`;
 }
