@@ -1,0 +1,5 @@
+# Compiled output from src/ — exclude from GitHub language stats
+dist/** linguist-generated=true
+# Styling is not counted toward the language bar
+*.css linguist-detectable=false
+*.html linguist-detectable=false
