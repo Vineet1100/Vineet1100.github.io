@@ -40,7 +40,7 @@ export const jobs: Job[] = [
    pts:['Traced <b>20+</b> threat actors behind fraudulent and suspicious activity by writing <b>SQL</b> queries across location, device and activity logs from <b>300+</b> servers and <b>1,500+</b> workstations, helping IT Security protect financial data.',
         'Prepared network data for <b>3+ PCI</b> and <b>SOC 2</b> audits by structuring <b>10,000+</b> records into <b>9+</b> governed, audit-ready datasets in SQL and Excel, classifying assets, Sysmon, internal/external agents and firewalls.',
         'Reported the company\u2019s risk exposure to senior leadership by building <b>4+ Power BI</b> dashboards that track <b>15+</b> risk metrics across Cisco endpoint, malware detection and cryptographic key data from <b>300+</b> servers.'],
-   tags:['SQL','Power BI','Excel','PCI','SOC 2','Sysmon']},
+   tags:['SQL','Power BI','Excel','PCI','SOC 2','Sysmon','Cisco','Palo Alto','Arctic Wolf']},
   {org:'Vankadel', title:'Data Analyst', where:'Leeds, England (Remote)',
    pts:['Automated the conversion of <b>50+</b> unstructured fraud documents from <b>9+</b> domains into structured billing, charge and cancellation records by building a <b>Python</b> data pipeline with Requests, pandas and NumPy.',
         'Uncovered <b>20+</b> recurring fraud schemes and <b>13+</b> high-risk companies by writing SQL queries in <b>PostgreSQL</b> that segmented <b>1,000+</b> records and classified <b>500+</b> cases by fraud type across subscription services.',
