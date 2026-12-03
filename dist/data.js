@@ -51,7 +51,7 @@ export const skills = [
     { title: 'Libraries', items: ['pandas', 'NumPy', 'Requests', 'BeautifulSoup', 'scikit-learn', 'Streamlit', 'Flask', 'pdfplumber', 'openpyxl'] },
     { title: 'Databases & cloud', items: ['PostgreSQL', 'SQLite', 'Azure', 'Git & GitHub'] },
     { title: 'Dashboarding', items: ['Power BI', 'Excel'] },
-    { title: 'Tools', items: ['ServiceNow'] },
+    { title: 'Tools', items: ['ServiceNow', 'Arctic Wolf', 'Cisco', 'Fortinet', 'Palo Alto Networks'] },
 ];
 export const companies = [
     { name: 'DCM', role: 'Cyber Security Analyst' },
