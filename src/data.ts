@@ -31,7 +31,7 @@ export interface Company {
   role: string;
 }
 
-export const LINKEDIN_URL = 'https://www.linkedin.com/in/vineet-parikh';
+export const LINKEDIN_URL = 'https://www.linkedin.com/in/vineet-parikh-424a0824b';
 
 export const roles: string[] = ['Math + Business @ Waterloo'];
 
