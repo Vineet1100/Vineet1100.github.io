@@ -70,7 +70,7 @@ export const projects: Project[] = [
   {name:'Robo_6ix', cat:'Robotics', kind:'Autonomy · Simulation', link:'https://github.com/Vineet1100/Robo_6ix',
    desc:'A digital prototype of a self-driving robotaxi that navigates downtown Toronto, dodges pedestrians and streetcars, picks riders up right at their door, and learns from every trip.',
    tags:['Python','Flask']},
-  {name:'PID Auto-Tuner', cat:'Robotics', kind:'Robotics · Data',
+  {name:'PID Auto-Tuner', cat:'Robotics', kind:'Machine Data',
    desc:'Python script that parses LemLib sensor logs after every test run and computes Ziegler-Nichols constants, so PID tuning is based on data instead of guesswork.',
    tags:['Python','NumPy','Control theory']}
 ];
