@@ -20,7 +20,7 @@ export const jobs = [
         tags: ['Python', 'pandas', 'NumPy', 'PID control', 'Odometry', 'C++'] }
 ];
 export const projects = [
-    { name: 'Phylo', cat: 'Robotics', kind: 'Hardware engineering · Dev tools', badge: 'In progress', link: 'https://github.com/dhruvshukl3062/Phylo',
+    { name: 'Phylo', cat: 'Robotics', kind: 'Git for Engineering', badge: 'In progress', link: 'https://github.com/dhruvshukl3062/Phylo',
         desc: 'Version control for physical engineering. Engineers log hardware changes by voice or text, Phylo drafts a structured commit, and a dependency graph flags every verification test the change made stale, with what-if simulations and a shared timeline.',
         tags: ['TypeScript', 'Next.js', 'Supabase', 'Claude API', 'Playwright'] },
     { name: 'AI Tax Return Optimizer', cat: 'Finance', kind: 'Finance · AI',
