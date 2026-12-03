@@ -1,6 +1,6 @@
 // Content for the portfolio. Edit this file to change what the site shows.
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/vineet-parikh-424a0824b';
-export const roles = ['Math + Business @ Waterloo'];
+export const roles = ['Math + Business @ University of Waterloo'];
 export const jobs = [
     { org: 'DCM', title: 'Cyber Security Analyst', where: 'Brampton, Canada',
         pts: ['Identified <b>20+</b> threat actors behind fraudulent and suspicious activity across <b>300+</b> servers and <b>1,500+</b> workstations by writing <b>SQL</b> queries that correlated location, device and activity logs.',

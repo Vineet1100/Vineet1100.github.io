@@ -33,7 +33,7 @@ export interface Company {
 
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/vineet-parikh-424a0824b';
 
-export const roles: string[] = ['Math + Business @ Waterloo'];
+export const roles: string[] = ['Math + Business @ University of Waterloo'];
 
 export const jobs: Job[] = [
   {org:'DCM', title:'Cyber Security Analyst', where:'Brampton, Canada',
