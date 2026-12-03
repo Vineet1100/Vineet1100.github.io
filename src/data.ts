@@ -37,21 +37,21 @@ export const roles: string[] = ['Math + Business @ Waterloo'];
 
 export const jobs: Job[] = [
   {org:'DCM', title:'Cyber Security Analyst', where:'Brampton, Canada',
-   pts:['Traced <b>20+</b> threat actors behind fraudulent and suspicious activity by writing <b>SQL</b> queries across location, device and activity logs from <b>300+</b> servers and <b>1,500+</b> workstations, helping IT Security protect financial data.',
-        'Prepared network data for <b>3+ PCI</b> and <b>SOC 2</b> audits by structuring <b>10,000+</b> records into <b>9+</b> governed, audit-ready datasets in SQL and Excel, classifying assets, Sysmon, internal/external agents and firewalls.',
-        'Reported the company\u2019s risk exposure to senior leadership by building <b>4+ Power BI</b> dashboards that track <b>15+</b> risk metrics across Cisco endpoint, malware detection and cryptographic key data from <b>300+</b> servers.',
-        'Helped build an <b>AI agent</b> that automates the team\u2019s recurring <b>quarterly audit</b> tasks, taking repetitive manual work off the audit cycle so analysts can spend that time on review instead.'],
+   pts:['Identified <b>20+</b> threat actors behind fraudulent and suspicious activity across <b>300+</b> servers and <b>1,500+</b> workstations by writing <b>SQL</b> queries that correlated location, device and activity logs.',
+        'Made network data audit-ready for <b>3+ PCI</b> and <b>SOC 2</b> audits by structuring <b>10,000+</b> records into <b>9+</b> governed datasets in SQL and Excel, classifying assets, Sysmon agents and firewalls.',
+        'Gave senior leadership a clear view of risk exposure across <b>15+</b> metrics by building <b>4+ Power BI</b> dashboards on Cisco endpoint, malware detection and cryptographic key data from <b>300+</b> servers.',
+        'Reduced manual effort on <b>quarterly audits</b> by helping build an <b>AI agent</b> that automates the team\u2019s recurring audit tasks.'],
    tags:['SQL','Power BI','Excel','PCI','SOC 2','Sysmon','Cisco','Palo Alto','Arctic Wolf','AI agents']},
   {org:'Vankadel', title:'Data Analyst', where:'Leeds, England (Remote)',
-   pts:['Automated the conversion of <b>50+</b> unstructured fraud documents from <b>9+</b> domains into structured billing, charge and cancellation records by building a <b>Python</b> data pipeline with Requests, pandas and NumPy.',
-        'Uncovered <b>20+</b> recurring fraud schemes and <b>13+</b> high-risk companies by writing SQL queries in <b>PostgreSQL</b> that segmented <b>1,000+</b> records and classified <b>500+</b> cases by fraud type across subscription services.',
-        'Helped <b>11+</b> companies prevent <b>\u00a390K+</b> in fraud by turning SQL query results into <b>5+</b> written risk reports with insights and recommendations on fraud trends across <b>20+</b> subscription services.'],
+   pts:['Converted <b>50+</b> unstructured fraud documents from <b>9+</b> domains into structured billing, charge and cancellation records by building a <b>Python</b> pipeline with Requests, pandas and NumPy.',
+        'Uncovered <b>20+</b> recurring fraud schemes and <b>13+</b> high-risk companies by writing <b>PostgreSQL</b> queries that segmented <b>1,000+</b> records and classified <b>500+</b> cases by fraud type.',
+        'Helped <b>11+</b> companies prevent <b>\u00a390K+</b> in fraud by turning SQL findings into <b>5+</b> risk reports with recommendations on fraud trends across <b>20+</b> subscription services.'],
    tags:['Python','Requests','pandas','NumPy','PostgreSQL']},
   {org:'VEX Robotics', title:'Software Engineer', where:'Fort McMurray, Canada',
-   pts:['Raised system robustness to <b>97%</b> by building a <b>Python</b> pipeline that validated <b>1,000+</b> raw sensor logs with z-score data-quality checks and structured them into DataFrames for statistical analysis.',
-        'Cut settling time to <b>0.6s</b> across <b>5+ PID</b> controllers by running <b>100+</b> controlled tests and applying statistical analysis in NumPy and pandas to compare <b>500+</b> sensor readings and measure oscillation amplitude.',
-        'Enabled the <b>Pure Pursuit</b> algorithm to calculate movement angles and navigate complex paths by fusing IMU and rotation sensor data into an <b>odometry</b> system that tracks robot position live during autonomous runs.',
-        'Won <b>4+</b> Provincial Awards for documenting the team\u2019s engineering process by turning test data, statistical findings and mathematical concepts into <b>6+</b> visual reports for judges and the team\u2019s engineering notebook.'],
+   pts:['Raised system robustness to <b>97%</b> by building a <b>Python</b> pipeline that validated <b>1,000+</b> raw sensor logs with z-score checks and structured them into DataFrames for analysis.',
+        'Cut settling time to <b>0.6s</b> across <b>5+ PID</b> controllers by running <b>100+</b> controlled tests and comparing <b>500+</b> sensor readings in NumPy and pandas.',
+        'Enabled autonomous path following with the <b>Pure Pursuit</b> algorithm by fusing IMU and rotation sensor data into an <b>odometry</b> system that tracks robot position live.',
+        'Won <b>4+</b> Provincial Awards by turning test data, statistical findings and mathematical concepts into <b>6+</b> visual reports for judges and the team\u2019s engineering notebook.'],
    tags:['Python','pandas','NumPy','PID control','Odometry','C++']}
 ];
 
