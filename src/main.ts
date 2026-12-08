@@ -168,7 +168,7 @@ chips.innerHTML = (Object.keys(categories) as Array<keyof typeof categories>)
   .join('');
 cards.innerHTML = projects.map(p => `<article class="hud card" data-c="${p.cat}">
   <span class="kind">${p.kind}</span>
-  <h3>${p.name}${p.badge ? `<span class="badge">${p.badge}</span>` : ''}</h3>
+  <h3>${p.name}${p.badge ? `<span class="badge ${/progress/i.test(p.badge) ? 'wip' : 'win'}">${p.badge}</span>` : ''}</h3>
   <p>${p.desc}</p>
   ${p.demo || p.link ? `<div class="plinks">${p.demo ? `<a class="gh" href="${p.demo}" target="_blank" rel="noopener">Try the live demo →</a>` : ''}${p.link ? `<a class="gh" href="${p.link}" target="_blank" rel="noopener">View on GitHub →</a>` : ''}</div>` : ''}
   <div class="tags">${p.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
