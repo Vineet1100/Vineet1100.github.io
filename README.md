@@ -12,6 +12,7 @@ Math + Business at the University of Waterloo. Experience, projects and skills i
 | `src/main.ts` | Page logic: router, animations, market background, filters |
 | `dist/` | Compiled JavaScript that GitHub Pages serves (commit it after building) |
 | `index.html`, `styles.css` | Markup and styles |
+| `scamguard/` | Live ScamGuard demos: `voice.html` (mic) and `index.html` (scripted calls) |
 
 ```bash
 npm install

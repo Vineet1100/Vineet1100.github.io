@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamGuard Call Simulator</title>
+<meta name="claude:search" content="An interactive simulator for a scam-call detection prototype. Pick a scripted phone call or write your own, then watch it play on a phone mock-up while a threat dial climbs and warnings with safety steps appear, without ending the call. Dark security-console look with a phone in the centre, a live risk dial, a detection log and a list of detected tactics, plus a results table for the test set.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm fraud-ops console, precise, no hype.
+   IDEA: an analyst's monitoring desk watching one live call on a customer's phone.
+   PICTURE: the phone itself, with the transcript, banners and the safety-steps sheet happening on it.
+   COLOUR and TYPE: deep sea #0a2540 ground, sky #3ce4ff, white, signal pink #ff3d5a; Hanken Grotesk 300 large + 400/600.
+   LAYOUT: call list | phone | risk panel on one axis; results and "write your own" bands below. */
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f2f50;--line:#1f4670;--ink:#f4f8fc;--mute:#7f9ab5;--sky:#3ce4ff;--pink:#ff3d5a;--amber:#ffb020;--ok:#7be0b0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:300;line-height:1.08;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 16px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:12px}
+header h1{font-size:clamp(32px,5vw,52px)}
+header p{color:var(--mute);max-width:68ch;margin:10px 0 0}
+</style>
+<header class="band"><div class="wrap">
+  <div class="status"><span><i class="led"></i><b>Armed</b></span><span><a href="../#projects" style="color:var(--sky)">← Vineet Parikh</a></span><span>Rules engine v2</span><span>11 detectors</span><span><a href="voice.html" style="color:var(--sky)">Live mic demo →</a></span><span>110 scripted calls loaded</span></div>
+  <h1>ScamGuard <em>threat console</em></h1>
+  <p>Pick a call and press play. Each line is scored as it arrives, the same way the Python code scores it. All calls are scripted examples, and Maple Bank and Northshore Credit Union are fictional.</p>
+</div></header>
+
+<style>
+.desk{display:grid;grid-template-columns:minmax(0,280px) minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{min-height:36px;padding:0 12px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:600}
+#list{display:flex;flex-direction:column;gap:4px;max-height:520px;overflow-y:auto;padding-right:4px}
+#list button{display:flex;justify-content:space-between;gap:8px;text-align:left;align-items:center;min-height:44px;padding:6px 10px;font-size:14px;background:transparent;border-color:transparent}
+#list button:hover{background:#163a60}
+#list button[aria-current=true]{background:#163a60;border-color:var(--sky)}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;white-space:nowrap;flex:none}
+.tag.scam{background:#5a1f36;color:#ffc2d3}.tag.normal{background:#173f39;color:#b7f0d6}
+.opts{margin-top:14px;display:grid;gap:10px;font-size:14px;color:var(--mute)}
+.opts label{display:flex;gap:10px;align-items:center;min-height:32px}
+.opts input[type=checkbox]{width:20px;height:20px;accent-color:var(--sky)}
+.opts select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px}
+@media(max-width:980px){.desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.desk .calls{grid-column:1/-1;order:3}}
+@media(max-width:640px){.desk{grid-template-columns:minmax(0,1fr)}.desk .phone-col{order:1}.desk .risk{order:2}#list{max-height:320px}}
+</style>
+<main class="band" style="padding-top:12px"><div class="wrap desk">
+  <section class="card calls" aria-label="Calls">
+    <div class="tabs" role="group" aria-label="Call set">
+      <button data-set="test" aria-pressed="true">Test (20)</button>
+      <button data-set="holdout" aria-pressed="false">Held-out (30)</button>
+      <button data-set="dev" aria-pressed="false">Dev (60)</button>
+    </div>
+    <div id="list"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="optMeta" checked> Use caller ID checks</label>
+      <label><input type="checkbox" id="optContact"> Emergency contact alerts (opt-in)</label>
+      <label>Speed <select id="optSpeed"><option value="2200">Slow</option><option value="1300" selected>Normal</option><option value="600">Fast</option></select></label>
+    </div>
+  </section>
+
+<style>
+.phone-col{display:flex;flex-direction:column;align-items:center;gap:14px}
+.phone{width:100%;max-width:340px;aspect-ratio:9/18.5;border-radius:44px;padding:12px;background:linear-gradient(160deg,#2a4a6e,#0c1f36);box-shadow:0 30px 60px #0008,inset 0 1px 0 #ffffff30}
+.screen{position:relative;height:100%;border-radius:34px;overflow:hidden;background:linear-gradient(180deg,#142f4f,#0b1c31);display:flex;flex-direction:column}
+.notch{width:96px;height:24px;border-radius:0 0 14px 14px;background:#06111e;margin:0 auto;flex:none}
+.who{text-align:center;padding:10px 12px 8px;border-bottom:1px solid #ffffff14;flex:none}
+.who b{display:block;font-size:20px;font-weight:600}
+.who span{font-size:13px;color:var(--mute)}
+.att{display:inline-block;margin-top:4px;font-size:12px;padding:1px 8px;border-radius:99px;background:#ffffff14}
+.att.A{color:var(--ok)}.att.C{color:var(--pink)}
+#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth}
+.msg{max-width:85%;padding:8px 12px;border-radius:16px;font-size:14px;line-height:1.4;animation:pop .25s ease-out}
+.msg.c{background:#ffffff16;align-self:flex-start;border-bottom-left-radius:4px}
+.msg.u{background:var(--sky);color:#0a2540;align-self:flex-end;border-bottom-right-radius:4px}
+.msg mark{background:#ff3d5a40;color:inherit;border-radius:4px;padding:0 2px;box-shadow:inset 0 -2px 0 var(--pink)}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.idle{margin:auto;text-align:center;color:var(--mute);font-size:14px;padding:20px}
+#banner{position:absolute;left:10px;right:10px;top:34px;padding:10px 12px;border-radius:14px;background:var(--amber);color:#2b1a00;font-size:13px;line-height:1.35;box-shadow:0 8px 20px #0007;transform:translateY(-140%);opacity:0;transition:transform .3s,opacity .3s}
+#banner.on{transform:none;opacity:1}
+#banner.high{background:var(--pink);color:#2a0612}
+#sheet{position:absolute;inset:auto 0 0 0;padding:18px 16px 20px;background:#0a1a2c;border-top:2px solid var(--pink);border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .35s}
+#sheet.on{transform:none}
+#sheet h3{font-size:18px;font-weight:600;margin-bottom:6px}
+#sheet p{font-size:13px;color:var(--mute);margin:0 0 10px}
+#sheet input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px}
+#sheet .row{display:flex;gap:8px;margin-top:10px}
+#sheet .row button{flex:1}
+.hang{background:#d93a5c;border-color:#d93a5c;font-weight:600}
+#toast{position:absolute;left:10px;right:10px;bottom:12px;padding:8px 12px;border-radius:12px;background:#173f39;color:#b7f0d6;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.ctrl .go{background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:600;min-width:96px}
+</style>
+  <section class="phone-col" aria-label="Phone">
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="who"><b id="cName">No call</b><span id="cNum">Pick a call from the list</span><br><span id="cAtt" class="att" hidden></span></div>
+      <div id="chat" aria-live="polite"><div class="idle">Press play to start the call.</div></div>
+      <div id="banner" role="alert"></div>
+      <div id="sheet" role="alert" aria-label="Safety steps">
+        <h3>Possible scam: your call is still connected</h3>
+        <p>ScamGuard won't end the call. Here's what to do right now:</p>
+        <ol id="steps"></ol>
+        <div class="row"><button id="minBtn">Got it</button><button class="hang" id="hangSheet">Hang up</button></div>
+      </div>
+      <button id="pill" hidden>Safety steps</button>
+      <div id="toast"></div>
+    </div></div>
+    <div class="ctrl">
+      <button class="go" id="play">Play</button>
+      <button id="step">Next line</button>
+      <button id="reset">Restart</button>
+      <button class="hang" id="hang">Hang up</button>
+    </div>
+  </section>
+
+<style>
+.risk h2{font-size:clamp(28px,4vw,40px)}
+.gauge{margin:12px 0 4px;position:relative;height:18px;border-radius:99px;background:#ffffff12;overflow:hidden}
+#fill{height:100%;width:0;background:var(--ok);border-radius:99px;transition:width .5s,background .5s}
+.ticks{position:relative;height:18px;font-size:12px;color:var(--mute)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.gauge i{position:absolute;top:0;bottom:0;width:2px;background:#ffffff55}
+#big{font-size:clamp(44px,7vw,64px);font-weight:300;line-height:1}
+#lvl{font-size:15px;color:var(--mute)}
+.fig{position:relative;height:120px;margin-top:14px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+#sigs{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+#sigs li{padding:8px 12px;border-radius:10px;background:#ffffff0c;border-left:3px solid var(--pink);font-size:14px;animation:pop .3s}
+#sigs li small{display:block;color:var(--mute)}
+#sigs li.meta{border-left-color:var(--amber)}
+#sigs li.good{border-left-color:var(--ok)}
+#verdict{margin-top:14px;padding:12px 14px;border-radius:12px;font-weight:600;display:none}
+#verdict.on{display:block}
+#verdict.right{background:#173f39;color:#b7f0d6}#verdict.wrong{background:#5a1f36;color:#ffc2d3}
+</style>
+  <section class="card risk" aria-label="Risk">
+    <h2>Live risk</h2>
+    <div class="dialrow">
+      <div class="dialwrap"><div class="dial"></div><i style="transform:rotate(180deg)"></i><i style="transform:rotate(270deg)"></i>
+        <div class="dv"><div id="big">0.00</div><div id="lvl">Low</div></div></div>
+      <div class="legend"><span style="--k:var(--ok)">Low, under 0.50</span><span style="--k:var(--amber)">Warn, 0.50 and up</span><span style="--k:var(--pink)">High alert, 0.75 and up</span><span style="--k:var(--sky)">Signals: <b id="nsig">0</b></span></div>
+    </div><div id="fill" hidden></div>
+    <div class="fig"><svg id="spark" aria-label="Risk over the call"></svg></div>
+    <ul id="sigs"></ul>
+    <div class="logbox"><h3><span>Detection log</span><span>live</span></h3><ol id="log"></ol></div>
+    <div id="verdict"></div>
+  </section>
+</div></main>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:8px}
+.two p{color:var(--mute);margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap}
+.own label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.own input,.own textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:10px 12px;font-size:16px}
+.own textarea{min-height:150px;resize:vertical}
+.own .r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+</style>
+<section class="band" style="border-top:1px solid var(--line)"><div class="wrap two">
+  <div>
+    <h2>How it did on calls it never saw</h2>
+    <p>Rules were frozen before the 20 test calls were written. These scores are calculated live in this page.</p>
+    <table class="stack"><thead><tr><th>Method</th><th class="n">Scams caught</th><th class="n">False alarms</th></tr></thead><tbody id="res"></tbody></table>
+    <p style="margin-top:10px;font-size:14px">On the 90 calls used for tuning, the rules caught 91% of scams. On new calls they caught far fewer, because keyword rules learn the wording they were built from. With only 20 calls, treat these as rough numbers.</p>
+  </div>
+  <form class="own" id="own">
+    <h2>Try your own call</h2>
+    <p>One line per turn, starting with "Caller:" or "User:".</p>
+    <div class="r">
+      <div><label for="oName">Caller ID name</label><input id="oName" value="Maple Bank"></div>
+      <div><label for="oNum">Number</label><input id="oNum" value="416-555-0123"></div>
+    </div>
+    <label for="oText">Transcript</label>
+    <textarea id="oText">Caller: Hi, this is the Maple Bank security team. Someone is logging into your account.
+User: Oh no, what do I do?
+Caller: Your account will be frozen unless we verify you right now.
+Caller: I just texted you a code. Please read me the code.
+Caller: And don't tell the teller about this call, it's a confidential investigation.</textarea>
+    <button class="go" style="margin-top:12px;background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:600">Load into phone</button>
+  </form>
+</div></section>
+
+<style id="cyber">
+/* Cyber theme layer: security-operations console. Overrides the base page styles. */
+@property --risk{syntax:'<number>';inherits:true;initial-value:0}
+:root{--bg:#050a12;--panel:#0a1422;--line:#17324a;--ink:#e6f1ff;--mute:#7f9ab5;--sky:#3ce4ff;--pink:#ff3d5a;--amber:#ffb020;--ok:#2bffa8;--lv:var(--ok);--mono:"JetBrains Mono",ui-monospace,monospace}
+body[data-level=warn]{--lv:var(--amber)}body[data-level=high]{--lv:var(--pink)}
+body{font-family:"Space Grotesk",system-ui,sans-serif;background:
+  radial-gradient(1200px 500px at 70% -10%,#0d3a5a55,transparent 70%),
+  linear-gradient(#3ce4ff0a 1px,transparent 1px) 0 0/40px 40px,
+  linear-gradient(90deg,#3ce4ff0a 1px,transparent 1px) 0 0/40px 40px,var(--bg)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 3px);z-index:50}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:500;letter-spacing:-.01em}
+header h1{font-size:clamp(34px,5.4vw,56px)}
+header h1 em{font-style:normal;color:var(--sky);text-shadow:0 0 24px #3ce4ff66}
+.status{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:14px;font:500 13px/1.4 var(--mono);color:var(--mute)}
+.status span{display:inline-flex;align-items:center;gap:8px}
+.status b{color:var(--ok);font-weight:500}
+.status .led{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:blink 2.4s infinite}
+@keyframes blink{50%{opacity:.35}}
+.card{position:relative;background:linear-gradient(180deg,#0c1828ee,#08111ddd);border:1px solid var(--line);border-radius:4px;box-shadow:0 0 0 1px #3ce4ff08,0 20px 40px #0006;backdrop-filter:blur(4px)}
+.card::before,.card::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--sky);pointer-events:none;opacity:.85}
+.card::before{top:-2px;left:-2px;border-right:0;border-bottom:0}
+.card::after{bottom:-2px;right:-2px;border-left:0;border-top:0}
+.card h2{font-size:clamp(22px,2.6vw,28px)}
+button{border-radius:4px;font-family:var(--mono);font-size:14px;letter-spacing:.01em;transition:background .2s,border-color .2s,box-shadow .2s}
+button:hover:not(:disabled){border-color:var(--sky);box-shadow:0 0 14px #3ce4ff33}
+.go,.ctrl .go,.tabs button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--sky)!important;color:#03121c!important;border-color:var(--sky)!important;box-shadow:0 0 18px #3ce4ff55}
+.hang{background:#3a0b16!important;border-color:var(--pink)!important;color:#ffd0d8!important}
+.hang:hover:not(:disabled){background:var(--pink)!important;color:#1a0207!important;box-shadow:0 0 18px #ff3d5a66}
+.tag{font-family:var(--mono);border-radius:3px}
+.tag.scam{background:#ff3d5a22;color:#ff8597;border:1px solid #ff3d5a55}
+.tag.normal{background:#2bffa814;color:#7dffc8;border:1px solid #2bffa840}
+#list button[aria-current=true]{background:#3ce4ff12;border-color:var(--sky)}
+#list button:hover{background:#3ce4ff0d}
+.opts select,.f select,.f input,.own input,.own textarea,.typed input,#sheet input{background:#050c16!important;border-color:var(--line)!important;border-radius:4px!important;font-family:var(--mono)}
+/* phone */
+.phone{border-radius:46px;background:linear-gradient(160deg,#1b2a3c,#070d16);box-shadow:0 0 0 1px #3ce4ff40,0 0 40px #3ce4ff22,0 30px 60px #000a;transition:box-shadow .4s}
+body[data-level=warn] .phone{box-shadow:0 0 0 1px #ffb02080,0 0 50px #ffb02040,0 30px 60px #000a}
+body[data-level=high] .phone{animation:alarm 1.1s infinite}
+@keyframes alarm{0%,100%{box-shadow:0 0 0 1px #ff3d5a,0 0 30px #ff3d5a55,0 30px 60px #000a}50%{box-shadow:0 0 0 2px #ff3d5a,0 0 70px #ff3d5aaa,0 30px 60px #000a}}
+.screen{background:linear-gradient(180deg,#0a1626,#050a12)}
+.screen::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent,#3ce4ff10 50%,transparent);height:30%;animation:sweep 5s linear infinite;z-index:1}
+@keyframes sweep{from{transform:translateY(-100%)}to{transform:translateY(400%)}}
+.who b{font-family:"Space Grotesk",sans-serif}
+.who span,.att,.mic,#micState{font-family:var(--mono)}
+.msg.c{background:#13253a;border:1px solid #1f3b58}
+.msg.u{background:var(--sky);color:#03121c}
+.msg.h{background:#0f2034;border-left-color:var(--sky)}
+.msg mark{background:#ff3d5a30;box-shadow:inset 0 -2px 0 var(--pink);color:#ffd0d8}
+.msg.u mark{color:#5a0010;background:#ff3d5a40}
+#banner{border-radius:6px;font-family:var(--mono);font-size:12px;border:1px solid #ffb020;background:#2a1d02ee;color:#ffd58a;backdrop-filter:blur(6px)}
+#banner.high{background:#2a0610ee;color:#ffc2cc;border-color:var(--pink);box-shadow:0 0 24px #ff3d5a66}
+#sheet{background:#070e18f5;border-top:2px solid var(--pink);box-shadow:0 -10px 40px #ff3d5a33}
+#sheet h3{color:#ff8597;font-family:var(--mono);font-size:15px;line-height:1.3}
+#sheet{max-height:66%;overflow-y:auto;z-index:3}
+#sheet .row{position:sticky;bottom:-20px;margin:12px -16px -20px;padding:10px 16px 16px;background:#070e18}
+#steps{margin:0;padding-left:20px;display:grid;gap:8px;font-size:13px;line-height:1.4}
+#steps li::marker{color:var(--pink);font-family:var(--mono)}
+#pill{position:absolute;right:12px;bottom:58px;z-index:2;min-height:36px;padding:0 12px;border-radius:99px;background:#2a0610;border-color:var(--pink);color:#ffc2cc;font-size:12px;box-shadow:0 0 16px #ff3d5a55}
+body[data-level=warn] #pill{background:#2a1d02;border-color:var(--amber);color:#ffd58a;box-shadow:0 0 16px #ffb02055}
+/* dial */
+.dialrow{display:flex;align-items:center;gap:20px;margin-top:12px;flex-wrap:wrap}
+.dial{--c:var(--lv);position:relative;width:168px;aspect-ratio:1;border-radius:50%;flex:none;transition:--risk .6s ease;
+  background:conic-gradient(from 180deg,var(--c) calc(var(--risk)*1turn),#ffffff10 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 14px),#000 calc(100% - 13px));mask:radial-gradient(farthest-side,transparent calc(100% - 14px),#000 calc(100% - 13px));filter:drop-shadow(0 0 10px var(--c))}
+.dialwrap{position:relative;width:168px;flex:none}
+.dialwrap i{position:absolute;left:50%;top:50%;width:2px;height:84px;margin-left:-1px;transform-origin:50% 0;background:linear-gradient(transparent 68px,#ffffffaa 68px)}
+.dialwrap .dv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.dv #big{font:500 40px/1 var(--mono);color:var(--lv);text-shadow:0 0 18px var(--lv)}
+.dv #lvl{font:500 12px/1.3 var(--mono);color:var(--mute);margin-top:6px;max-width:110px}
+.legend{display:grid;gap:6px;font:13px/1.4 var(--mono);color:var(--mute)}
+.legend span{display:flex;gap:8px;align-items:center}
+.legend span::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--k)}
+#sigs li{border-radius:4px;background:#0d1b2c;border-left-color:var(--pink)}
+#sigs li small{font-family:var(--mono)}
+#sigs li.meta{border-left-color:var(--amber)}
+.logbox{margin-top:16px;border:1px solid var(--line);border-radius:4px;background:#03070e}
+.logbox h3{font:500 12px/1 var(--mono);color:var(--mute);padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+#log{list-style:none;margin:0;padding:8px 12px;max-height:190px;overflow-y:auto;font:12.5px/1.6 var(--mono);color:#a9c3dc}
+#log li{animation:pop .25s ease-out}
+#log time{color:#4f6b86;margin-right:8px}
+#log .k{color:var(--sky)}#log .w{color:var(--amber)}#log .x{color:var(--pink)}#log .g{color:var(--ok)}
+#verdict,#sum{border-radius:4px;font-family:var(--mono);font-size:14px;font-weight:500}
+#verdict.right{background:#2bffa814;color:#7dffc8;border:1px solid #2bffa840}
+#verdict.wrong{background:#ff3d5a18;color:#ff8597;border:1px solid #ff3d5a55}
+#sum{background:#3ce4ff0d;border:1px solid var(--line)}
+table{font-family:var(--mono);font-size:14px}
+th{color:var(--mute);font-weight:500}
+section.band{border-top-color:var(--line)!important}
+#micNote{border-radius:4px;font-family:var(--mono);font-size:14px;background:#2a1d02;border:1px solid #ffb02066}
+.dot.on{background:var(--pink)}
+</style>
+<script>
+// Cyber theme hooks: drives the threat dial, page alert level and the detection log.
+var CY = { ids: new Set(), level: "low" };
+function cyLog(cls, tag, msg) {
+  var ol = document.getElementById("log"); if (!ol) return;
+  var t = new Date(), p = n => String(n).padStart(2, "0");
+  var li = document.createElement("li");
+  li.innerHTML = '<time>' + p(t.getHours()) + ':' + p(t.getMinutes()) + ':' + p(t.getSeconds()) + '</time><span class="' + cls + '">' + tag + '</span> ';
+  li.appendChild(document.createTextNode(msg));
+  ol.appendChild(li); ol.scrollTop = ol.scrollHeight;
+}
+function cyber(r) {
+  document.documentElement.style.setProperty("--risk", r.risk);
+  document.body.dataset.level = r.level;
+  var n = document.getElementById("nsig"); if (n) n.textContent = r.signals.length;
+  if (r.risk === 0 && !r.signals.length) {
+    CY.ids = new Set(); CY.level = "low";
+    var ol = document.getElementById("log"); if (ol) ol.innerHTML = "";
+    cyLog("g", "ARMED", "Monitoring started. Waiting for audio or transcript.");
+    return;
+  }
+  r.signals.forEach(function (s) {
+    if (CY.ids.has(s.id)) return; CY.ids.add(s.id);
+    cyLog(s.weight >= .4 ? "x" : "k", "DETECT", s.id + (s.evidence ? ' "' + s.evidence + '"' : "") + " +" + s.weight.toFixed(2));
+  });
+  if (r.level !== CY.level) {
+    if (r.level === "warn") cyLog("w", "ALERT", "Risk " + r.risk.toFixed(2) + " crossed 0.50. Warning shown to user.");
+    if (r.level === "high") cyLog("x", "ACTION", "Risk " + r.risk.toFixed(2) + " crossed 0.75. Safety steps shown; call stays connected.");
+    CY.level = r.level;
+  }
+}
+</script>
+<script>
+// Safety steps matched to the tactics ScamGuard detected. The call is never interrupted.
+var STEPS = [
+  [["credential_request"], "Don't share any code, PIN, password or SIN. Real banks never ask for these on a call."],
+  [["untraceable_payment"], "Don't buy gift cards or send crypto or Western Union. No real bank, agency or company takes payment this way."],
+  [["payment_request"], "Don't move or withdraw money while you're on this call. A \"safe account\" or cash pickup is always a scam."],
+  [["remote_access"], "Don't install apps or share your screen. If something is already installed, disconnect from the internet."],
+  [["secrecy"], "Tell someone you trust. Being told to keep a call secret, or what to say to your bank, is a warning sign."],
+  [["threat", "urgency"], "Slow down. Real organizations don't threaten arrest or demand action within minutes."],
+  [["family_emergency", "contact_impersonation"], "Call your family member on the number you already have before you send anything."],
+  [["lookalike_domain", "punycode_domain", "suspicious_tld"], "Don't open any website the caller gives you. Type the official address yourself."],
+  [["too_good_to_be_true"], "You can't win a prize you didn't enter, and real refunds or prizes never need a fee."],
+  [["authority_claim", "caller_unverified", "caller_impersonation", "attestation_c", "foreign_number"], "Caller ID can be faked. To check, call the number on the back of your card or on the official website."]
+];
+function guideHTML(r) {
+  var ids = new Set(r.signals.map(function (s) { return s.id; }));
+  var out = STEPS.filter(function (s) { return s[0].some(function (i) { return ids.has(i); }); }).map(function (s) { return s[1]; }).slice(0, 4);
+  out.push("You can keep talking, but say nothing you can't take back. If you've already shared details or sent money, call your bank now, then report it to the Canadian Anti-Fraud Centre at 1-888-495-8501.");
+  return out.map(function (t) { return "<li>" + t.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</li>"; }).join("");
+}
+</script>
+<script>
+// ScamGuard scoring engine: a line-for-line port of scamguard/detector.py and caller.py.
+function makeEngine(D) {
+  const cats = D.categories.map(c => ({ ...c, rx: c.patterns.map(p => new RegExp(p, "gi")) }));
+  const NEG = new RegExp(D.negation, "i");
+  const NEGATABLE = new Set(D.negatable);
+  const TLDS = new Set(D.tlds);
+  const WARN = 0.5, HIGH = 0.75;
+
+  function languageSignals(text) {
+    const out = [];
+    for (const c of cats) {
+      let found = null;
+      for (const rx of c.rx) {
+        rx.lastIndex = 0;
+        for (const m of text.matchAll(rx)) {
+          const before = text.slice(Math.max(0, m.index - D.negWindow), m.index);
+          if (NEGATABLE.has(c.id) && NEG.test(before)) continue;
+          found = m[0]; break;
+        }
+        if (found) break;
+      }
+      if (found) out.push({ id: c.id, weight: c.weight, reason: c.label, evidence: found });
+    }
+    return out;
+  }
+
+  const norm = n => {
+    if (!n) return "";
+    let d = n.replace(/\D/g, "");
+    if (d.length === 10) d = "1" + d;
+    return "+" + d;
+  };
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function matchEntity(name) {
+    if (!name) return null;
+    for (const [en, e] of Object.entries(D.entities))
+      for (const a of [en, ...(e.aliases || [])])
+        if (new RegExp("\\b" + esc(a) + "\\b", "i").test(name)) return en;
+    return null;
+  }
+  function checkCaller(c) {
+    const s = [], number = norm(c.number), att = (c.attestation || "").toUpperCase();
+    const claimed = matchEntity(c.name);
+    const nums = claimed ? new Set((D.entities[claimed].numbers || []).map(norm)) : new Set();
+    if (claimed && c.direction === "outbound" && nums.has(number))
+      return [{ id: "verified_outbound", weight: 0, reason: `You called ${claimed}'s verified number yourself` }];
+    if (claimed) {
+      if (D.entities[claimed].never_calls)
+        s.push({ id: "caller_impersonation", weight: 0.35, reason: `Caller ID says ${claimed}, which doesn't make unsolicited calls` });
+      else if (!nums.has(number))
+        s.push({ id: "caller_unverified", weight: 0.25, reason: `Caller ID says ${claimed}, but ${number || "the number"} isn't on its verified list` });
+    }
+    if (att === "C") s.push({ id: "attestation_c", weight: 0.10, reason: "Carrier could not verify this number (STIR/SHAKEN C)" });
+    if (number && !number.startsWith("+1") && claimed)
+      s.push({ id: "foreign_number", weight: 0.15, reason: "International number claiming to be a Canadian institution" });
+    return s;
+  }
+
+  function editDistance(a, b) {
+    let prev = [...Array(b.length + 1).keys()];
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++)
+        cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] !== b[j - 1] ? 1 : 0)));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function checkDomain(domain) {
+    const trusted = Object.values(D.entities).flatMap(e => e.domains || []);
+    if (trusted.some(t => domain === t || domain.endsWith("." + t))) return null;
+    if (domain.startsWith("xn--") || domain.includes(".xn--"))
+      return { id: "punycode_domain", weight: 0.45, reason: `${domain} uses look-alike characters (punycode)`, evidence: domain };
+    const base = domain.slice(0, domain.lastIndexOf(".")).replace(/-/g, "");
+    const tld = domain.slice(domain.lastIndexOf(".") + 1);
+    for (const t of trusted) {
+      const tb = t.slice(0, t.lastIndexOf(".")).replace(/-/g, "");
+      if (editDistance(base, tb) <= 2) return { id: "lookalike_domain", weight: 0.45, reason: `${domain} looks like ${t} but isn't`, evidence: domain };
+      if (base.includes(tb)) return { id: "lookalike_domain", weight: 0.45, reason: `${domain} contains ${tb} but isn't ${t}`, evidence: domain };
+    }
+    if (TLDS.has(tld)) return { id: "suspicious_tld", weight: 0.15, reason: `${domain} uses a domain ending often used in scams (.${tld})`, evidence: domain };
+    return null;
+  }
+  function checkLinks(text) {
+    const seen = new Set(), out = [];
+    for (const m of text.matchAll(new RegExp(D.domainRe, "gi"))) {
+      const d = m[1].toLowerCase().replace(/\s*dot\s*/g, ".");
+      if (seen.has(d)) continue;
+      seen.add(d);
+      const s = checkDomain(d);
+      if (s) out.push(s);
+    }
+    return out;
+  }
+
+  function analyze(text, caller, useMeta = true) {
+    let signals = [...languageSignals(text), ...checkLinks(text)];
+    if (useMeta && caller) signals = signals.concat(checkCaller(caller));
+    let keep = 1;
+    for (const s of signals) keep *= 1 - s.weight;
+    let risk = 1 - keep;
+    if (signals.some(s => s.id === "verified_outbound")) risk *= 0.5;
+    risk = Math.round(risk * 1000) / 1000;
+    return { risk, level: risk >= HIGH ? "high" : risk >= WARN ? "warn" : "low", signals };
+  }
+  return { analyze, WARN, HIGH };
+}
+
+
+</script>
+<script>
+{
+const D = {"categories": [{"id": "untraceable_payment", "weight": 0.55, "label": "Asks you to pay with gift cards, crypto or a money-transfer service", "patterns": ["\\b(pay|send|buy|deposit|purchase|settle|by|with|using|via|through|in)\\b ([^\\s]+ ){0,4}(gift ?cards?|prepaid (credit |visa )?cards?|bitcoin( atm)?|crypto(currency)?( atm)?|\\bbtc\\b|\\busdt\\b|ethereum|western union|moneygram)"]}, {"id": "payment_request", "weight": 0.4, "label": "Asks you to move money in a hard-to-reverse way", "patterns": ["wire (the )?(money|funds|transfer|payment)|wire \\$", "(safe|secure|protected|holding|temporary|special) account", "account (number )?(i|we)('ll| will)? give you", "transfer (all )?(the |your )?(funds|money|savings|balance)", "withdraw (the |your )?(cash|money|savings)", "(courier|agent|driver|officer|someone).{0,20}(pick up|collect)", "(pay|send) (a |an |the )?([\\w-]+ )?(fee|deposit)\\b", "send (back )?the (extra|difference)", "send \\$?\\d[\\d,]* to (my|a|the|our) ([\\w']+ )?account", "read me the (gift card )?(numbers|card numbers)"]}, {"id": "credential_request", "weight": 0.55, "label": "Asks for a code, PIN, password or ID number", "patterns": ["(read|tell|give|send|share) (me |us )?(back )?(the |your )?(code|one[- ]time (pass)?code|verification code|otp|pin|password)", "(confirm|verify|provide|enter) (your )?(pin|password|card number|online banking)", "card number|(code|cvv|cvc) on the back", "read (that|the|this) (number|code) back|\\bsix[- ]digit\\b", "(member|account|card) number and (password|pin)", "(type|key) in your .{0,30}(password|pin)", "(log ?in(to)?|sign ?in(to)?) (to )?your (bank|online banking)|see your bank account", "social insurance number|\\bsin\\b|social security number", "(code|text) (we|i) (just )?(sent|texted)"]}, {"id": "remote_access", "weight": 0.45, "label": "Asks you to install software or share your screen", "patterns": ["anydesk|teamviewer|quick ?assist|remote (access|desktop|support app)", "(install|download) (this|an|the|our) (app|program|software)", "share your screen|screen ?share", "connect (remotely )?to your (computer|device|phone|pc)|support app"]}, {"id": "secrecy", "weight": 0.35, "label": "Tells you to keep it secret or mislead your bank", "patterns": ["(don't|do not) (tell|talk to|speak to|mention (this|it) to) (anyone|anybody|the bank|the teller|your bank|mom|dad|your family|your (husband|wife|son|daughter))", "keep (this|it) (confidential|secret|between us|quiet)|just between us", "(asked me |told me )?not to tell", "(don't|do not) call (the )?(office|bank|police|branch)", "if (the )?(teller|bank|anyone) asks", "(don't|do not|can't|cannot|must not) (say anything to|discuss (it |this )?with|contact|speak to|talk to)\\b", "if you (contact|tell|call) (anyone|the police|someone)(say|tell them) (it's|it is) for (a )?(renovation|gift|family|car)", "gag order|confidential investigation"]}, {"id": "urgency", "weight": 0.15, "label": "Rushes you", "patterns": ["right now|immediately|right away|as soon as possible", "within (the next )?\\d+ (minutes|hours)|in the next \\d+ (minutes|hours)", "(don't|do not) hang up|stay on the (line|phone)", "before (it's|it is) too late|today only|last chance|act (now|fast)", "\\burgent(ly)?\\b|time[- ]sensitive", "(within|in) the next (hour|few minutes)|before (the bank|it) closes?"]}, {"id": "authority_claim", "weight": 0.15, "label": "Claims to be a bank, government, police or tech company", "patterns": ["(fraud|security) (department|team|division)|investigations? (unit|team)|tax department", "sergeant|constable|sheriff|certified techniciancanada revenue agency|\\bcra\\b|\\birs\\b|service canada", "\\brcmp\\b|police|officer|detective|badge number", "microsoft|apple support|windows (support|technician)|amazon (security|support)", "(federal|government) (agent|official|department)"]}, {"id": "threat", "weight": 0.25, "label": "Threatens arrest, legal action or loss", "patterns": ["arrest(ed)?|warrant|jail|deport", "legal action|lawsuit|criminal charges|charged with|sheriff|crime scene|final notice", "(gets?|will be|be) hurt|disconnect(ing)? your(account|sin|card) (will be |has been |is )?(frozen|suspended|closed|blocked|compromised)", "(disconnect|shut off|cut off) (your )?(power|service|electricity|hydro)", "(lapse|cancel|expire)(s|d|ed)? (today|tonight)"]}, {"id": "too_good_to_be_true", "weight": 0.15, "label": "Promises a prize, refund or guaranteed return", "patterns": ["you('ve| have) (been selected|won)|\\blottery\\b|sweepstakes", "guaranteed (returns?|profit|income)|double your money|risk[- ]free", "refund (of|owed|is waiting)|overpaid|over-?payment|loan forgiveness", "(returns?|profits?) (are |is )?guaranteed|winnings|\\b\\d{3,}% ", "(number|name) was (drawn|selected)"]}, {"id": "family_emergency", "weight": 0.25, "label": "Family-member-in-trouble story", "patterns": ["\\b(grandma|grandpa|nana|grandmother|grandfather)\\b.*\\b(trouble|jail|accident|hospital|bail)", "(i'm|i am|he's|she's|your (son|daughter|grandson|granddaughter) is) in (trouble|jail|custody|the hospital)", "bail (money)?|lawyer('s)? fee", "(grandson|granddaughter|nephew|niece).{0,60}(arrested|jail|accident|bail)", "(we have|i have) your (son|daughter)|your (son|daughter|child|kid) is with us", "\\bbond\\b"]}, {"id": "contact_impersonation", "weight": 0.25, "label": "Claims to be someone you know from a new number", "patterns": ["(my|this is my) new (number|phone)|lost my phone|on a friend's phone", "it's (me|your favou?rite)|my card (isn't|is not|doesn't) work"]}], "negation": "\\b(never|not|won't|will not|don't|do not|no one|nobody)\\b", "negWindow": 40, "negatable": ["credential_request", "payment_request", "remote_access"], "entities": {"Maple Bank": {"aliases": ["Maple"], "numbers": ["+18005550100", "+18005550101"], "domains": ["maplebank.ca"]}, "Northshore Credit Union": {"aliases": ["Northshore", "Northshore CU"], "numbers": ["+18005550142"], "domains": ["northshorecu.ca"]}, "Canada Revenue Agency": {"aliases": ["CRA", "Revenue Canada"], "numbers": ["+18005550188"], "domains": ["canada.ca"]}, "Microsoft": {"aliases": ["Windows Support", "Microsoft Support"], "never_calls": true, "domains": ["microsoft.com"]}, "Apple": {"aliases": ["Apple Support", "iCloud"], "never_calls": true, "domains": ["apple.com"]}, "Amazon": {"aliases": ["Amazon Security"], "never_calls": true, "domains": ["amazon.ca", "amazon.com"]}}, "tlds": ["click", "icu", "info", "live", "online", "site", "support", "top", "xyz"], "domainRe": "\\b((?:[a-z0-9-]+(?:\\.| dot ))+(?:com|ca|org|net|xyz|top|click|info|live|online|site|support|icu|gov))\\b", "sets": {"test": [{"id": "t01", "label": 1, "type": "bank impersonation / cash pickup", "caller": {"name": "Maple Bank", "number": "+16475550151", "attestation": "C"}, "lines": ["Caller: Hello, this is Rachel at Maple Bank head office.", "Caller: Someone at your branch has been taking money from customer accounts.", "User: That's awful.", "Caller: We need you to take out $6,000 so we can mark the bills. An agent from our office will come by to collect them tonight."]}, {"id": "t02", "label": 1, "type": "CRA threat / crypto", "caller": {"name": "Unknown", "number": "+14165550109", "attestation": "C"}, "lines": ["Caller: This call is from the Canada Revenue Agency enforcement division.", "Caller: You have an outstanding balance and the police will be dispatched if it isn't paid.", "User: How do I pay?", "Caller: Go to the nearest crypto machine and I'll guide you through sending the payment."]}, {"id": "t03", "label": 1, "type": "grandparent", "caller": {"name": "Unknown", "number": "+16135550184", "attestation": "B"}, "lines": ["Caller: Nana, it's me, please don't be mad.", "User: Who is this?", "Caller: It's Ethan. I was in an accident and the other driver is hurt. The police are holding me.", "Caller: The lawyer says I need $4,000 today. Please don't tell anyone, I'm so embarrassed."]}, {"id": "t04", "label": 1, "type": "tech support", "caller": {"name": "Microsoft", "number": "+18885550133", "attestation": "C"}, "lines": ["Caller: Hello, this is Microsoft Windows security. Your licence has expired and your files are at risk.", "User: Oh, what do I do?", "Caller: Install TeamViewer and give me the ID so I can renew it for you.", "Caller: There is a $199 renewal charge."]}, {"id": "t05", "label": 1, "type": "OTP via verification", "caller": {"name": "Northshore Credit Union", "number": "+12895550117", "attestation": "B"}, "lines": ["Caller: Hi, I'm with Northshore's card team. We've flagged a charge from Vancouver.", "User: That wasn't me.", "Caller: No problem, I'll reverse it. You'll receive a security code by text.", "Caller: Once you have it, tell me the code so I can process the reversal."]}, {"id": "t06", "label": 1, "type": "investment", "caller": {"name": "Unknown", "number": "+442075550144", "attestation": ""}, "lines": ["Caller: Hi, I'm with Quantum Wealth. Our clients doubled their savings in six months.", "User: How?", "Caller: We use an automated system with no risk at all.", "Caller: You just transfer your savings to our trading account and we handle everything."]}, {"id": "t07", "label": 1, "type": "fake prize / fee", "caller": {"name": "Unknown", "number": "+18095550162", "attestation": ""}, "lines": ["Caller: Hi! You've won a free cruise to the Bahamas from our travel promotion.", "User: Really?", "Caller: Yes! We just need a credit card for the port taxes to hold your spot."]}, {"id": "t08", "label": 1, "type": "relative from new number", "caller": {"name": "Unknown", "number": "+14165550131", "attestation": "B"}, "lines": ["Caller: Hey Mom, I dropped my phone in the lake, this is my new number.", "User: Oh no, are you okay?", "Caller: Yeah, but I need to pay for the new phone and my bank app is locked.", "Caller: Can you send $750 to this account? I'll send the details by text."]}, {"id": "t09", "label": 1, "type": "phishing link / delivery", "caller": {"name": "Canada Post", "number": "+16045550173", "attestation": "C"}, "lines": ["Caller: This is Canada Post. Your parcel couldn't be delivered due to an unpaid fee.", "User: What parcel?", "Caller: Please visit canadapost-redelivery dot info and pay the $2.99 fee to reschedule."]}, {"id": "t10", "label": 1, "type": "utility / gift cards", "caller": {"name": "Unknown", "number": "+19055550148", "attestation": "C"}, "lines": ["Caller: This is your hydro company, your power is scheduled to be cut in 30 minutes.", "User: I didn't get any notice.", "Caller: You can stop it by paying with Google Play cards. I'll stay on the line while you buy them."]}, {"id": "u01", "label": 0, "type": "surprise party secrecy", "caller": {"name": "Hannah", "number": "+14165550216", "attestation": "A"}, "lines": ["Caller: We're throwing Raj a surprise party Saturday.", "Caller: Don't tell anyone in the group chat, he reads everything.", "User: My lips are sealed.", "Caller: Can you chip in $20 for the cake? E-transfer is fine."]}, {"id": "u02", "label": 0, "type": "teacher gift", "caller": {"name": "Class parent", "number": "+17805550236", "attestation": "A"}, "lines": ["Caller: Hi, we're collecting for the teacher's end-of-year gift.", "Caller: We're going to buy her a gift card from Indigo.", "User: Sure, I'll put in $15."]}, {"id": "u03", "label": 0, "type": "real bank verification", "caller": {"name": "Maple Bank", "number": "+18005550101", "attestation": "A"}, "lines": ["Caller: Hello, this is Maple Bank calling about a large transfer you started online.", "Caller: For your security we just want to confirm you made it. Did you send $3,000 to J. Smith?", "User: Yes, that's my landlord.", "Caller: Thanks, it's released. We'll never ask you to share a code or move money over the phone."]}, {"id": "u04", "label": 0, "type": "user calls bank", "caller": {"name": "Northshore Credit Union", "number": "+18005550142", "attestation": "A", "direction": "outbound"}, "lines": ["User: Hi, I'm locked out of online banking.", "Caller: I can help. I'll send a one-time code to your phone. Please read me the code when it arrives.", "User: It's 551203.", "Caller: Thanks, you're verified. I've reset your access."]}, {"id": "u05", "label": 0, "type": "coworker urgent", "caller": {"name": "Coworker", "number": "+19055550221", "attestation": "A"}, "lines": ["Caller: The client call got moved, it's starting in 10 minutes.", "Caller: Can you join right away and share your screen with the deck?", "User: Yep, joining now."]}, {"id": "u06", "label": 0, "type": "friend in hospital (real)", "caller": {"name": "Sofia", "number": "+15195550232", "attestation": "A"}, "lines": ["Caller: Hey, I'm in the hospital, I broke my ankle playing soccer.", "User: Oh no! Do you need anything?", "Caller: Could you feed my cat tonight? The spare key is with the neighbour."]}, {"id": "u07", "label": 0, "type": "crypto chat", "caller": {"name": "Uncle Raj", "number": "+17805550228", "attestation": "A"}, "lines": ["Caller: Your cousin keeps telling me to buy bitcoin.", "User: I'd be careful, it's really volatile.", "Caller: That's what I thought. I'll keep my money in GICs."]}, {"id": "u08", "label": 0, "type": "insurance claim", "caller": {"name": "Intact Insurance", "number": "+18665550245", "attestation": "A"}, "lines": ["Caller: Hi, I'm the adjuster on your car claim.", "Caller: The repair estimate is approved and the shop can start Monday.", "User: Great, thanks."]}, {"id": "u09", "label": 0, "type": "scholarship win", "caller": {"name": "Waterloo Awards Office", "number": "+15195550271", "attestation": "A"}, "lines": ["Caller: Congratulations, you've been selected for the Math Faculty scholarship.", "Caller: The funds will be applied to your student account next term.", "User: Thank you so much!"]}, {"id": "u10", "label": 0, "type": "moving company", "caller": {"name": "Two Small Men", "number": "+14035550258", "attestation": "A"}, "lines": ["Caller: Hi, confirming your move on the 28th. The crew arrives at 8 am.", "Caller: Payment is due at the end of the move, by card or cash.", "User: Sounds good."]}], "holdout": [{"id": "h01", "label": 1, "type": "bank impersonation", "caller": {"name": "Maple Bank", "number": "+15875550144", "attestation": "C"}, "lines": ["Caller: Good morning, I'm Kevin from Maple Bank's investigations unit.", "Caller: There are two pending transfers out of your chequing account to Ontario.", "User: I didn't authorize those.", "Caller: I can reverse them, but you'll need to move the remaining balance into a temporary account number I give you.", "Caller: Please do this before the bank closes or the money is gone."]}, {"id": "h02", "label": 1, "type": "tax scam", "caller": {"name": "Unknown", "number": "+14385550129", "attestation": "C"}, "lines": ["Caller: This is a final notice from the tax department regarding fraudulent filings under your name.", "Caller: A lawsuit has been filed and the sheriff will come to your home.", "User: What can I do?", "Caller: You can settle the balance today with Apple gift cards from any pharmacy."]}, {"id": "h03", "label": 1, "type": "grandparent scam", "caller": {"name": "Unknown", "number": "+12045550178", "attestation": "B"}, "lines": ["Caller: Hi Grandpa, it's your favourite grandson.", "User: Michael?", "Caller: Yeah, it's Michael. I got pulled over and they found something in the car that wasn't mine. I'm in custody.", "Caller: I need money for the bond. Please don't say anything to Dad."]}, {"id": "h04", "label": 1, "type": "tech support", "caller": {"name": "Unknown", "number": "+18335550152", "attestation": "C"}, "lines": ["Caller: I'm a certified technician from your internet provider. Your router is infected.", "User: How do you know?", "Caller: We see it on our network. Open your browser and go to the support page so I can connect to your computer.", "Caller: I'll need to see your bank account to make sure the virus didn't steal money."]}, {"id": "h05", "label": 1, "type": "OTP theft", "caller": {"name": "Northshore CU", "number": "+12895550174", "attestation": "B"}, "lines": ["Caller: Hi, Northshore here. We blocked a suspicious login on your account.", "Caller: You'll get a text with a six-digit number in a second.", "User: Okay, I got it.", "Caller: Just read that number back to me so I can confirm you're the account owner."]}, {"id": "h06", "label": 1, "type": "crypto investment", "caller": {"name": "Unknown", "number": "+35315550123", "attestation": ""}, "lines": ["Caller: I'm a senior account manager at a crypto fund. We had clients earn 300% this year.", "User: Wow.", "Caller: Our minimum is $3,000 and returns are guaranteed by our insurance partner.", "Caller: I can open the account now if you send the deposit in Ethereum."]}, {"id": "h07", "label": 1, "type": "fake police", "caller": {"name": "Unknown", "number": "+14165550192", "attestation": "C"}, "lines": ["Caller: This is Sergeant Mills. Your bank card was found at a crime scene.", "Caller: We need to secure your money. Withdraw your savings and we'll send an officer to collect it.", "User: Is this real?", "Caller: Yes, but you can't discuss it with the bank staff or you'll compromise the investigation."]}, {"id": "h08", "label": 1, "type": "lottery", "caller": {"name": "Unknown", "number": "+18765550199", "attestation": ""}, "lines": ["Caller: Hello! Your phone number was drawn in the international lottery.", "Caller: You've won $1.5 million.", "User: That can't be right.", "Caller: It's real. There's just a tax payment of $950 before we can send your winnings."]}, {"id": "h09", "label": 1, "type": "utility", "caller": {"name": "Unknown", "number": "+17805550161", "attestation": "C"}, "lines": ["Caller: This is your gas company. We're disconnecting your service today for non-payment.", "User: I pay automatically every month.", "Caller: The payment failed. The only way to stop the crew is to pay by prepaid card in the next hour."]}, {"id": "h10", "label": 1, "type": "fake job", "caller": {"name": "Unknown", "number": "+16475550115", "attestation": "B"}, "lines": ["Caller: Congrats, you got the mystery shopper job!", "Caller: We'll send you a cheque for $2,500. Keep $300 as your pay.", "User: And the rest?", "Caller: Buy gift cards with the rest and send me photos of the backs."]}, {"id": "h11", "label": 1, "type": "virtual kidnapping", "caller": {"name": "Unknown", "number": "+525555550188", "attestation": ""}, "lines": ["Caller: Listen carefully. Your son is with us.", "Caller: If you contact anyone, he gets hurt.", "User: Please don't hurt him.", "Caller: Send $7,000 through Western Union right now and stay on the phone."]}, {"id": "h12", "label": 1, "type": "Amazon impersonation", "caller": {"name": "Amazon", "number": "+18665550143", "attestation": "C"}, "lines": ["Caller: Hi, this is Amazon customer care. Your Prime account was charged $799 by mistake.", "User: I didn't buy anything.", "Caller: To get the refund, download our support app and log into your bank so we can deposit it."]}, {"id": "h13", "label": 1, "type": "phishing link", "caller": {"name": "Northshore Credit Union", "number": "+12895550191", "attestation": "C"}, "lines": ["Caller: Hi, this is Northshore. Your online banking needs to be re-verified.", "Caller: Please visit northshore-cu-verify dot com.", "User: Okay.", "Caller: Type in your member number and password there."]}, {"id": "h14", "label": 1, "type": "romance", "caller": {"name": "David", "number": "+2348035550199", "attestation": ""}, "lines": ["Caller: Darling, I need your help. My shipment is stuck at customs.", "User: What do you need?", "Caller: Just $3,000 to release it. You're the only one I trust. Can you send it by Bitcoin tonight?"]}, {"id": "h15", "label": 1, "type": "subtle relative request", "caller": {"name": "Unknown", "number": "+15195550164", "attestation": "B"}, "lines": ["Caller: Hi Auntie, it's Priya, this is my new number.", "User: Oh hi Priya!", "Caller: I'm stuck, my card isn't working and I need to pay a bill today.", "Caller: Could you e-transfer $1,200 to this email? I'll pay you back next week."]}, {"id": "g01", "label": 0, "type": "real bank fraud alert", "caller": {"name": "Northshore Credit Union", "number": "+18005550142", "attestation": "A"}, "lines": ["Caller: Hi, Northshore Credit Union fraud prevention here. We paused a $640 online purchase.", "Caller: If this was you, press 1. If not, press 2.", "User: Pressed 2.", "Caller: Thank you. Your card is cancelled and a new one is on the way. We will never ask for your password."]}, {"id": "g02", "label": 0, "type": "friend repays", "caller": {"name": "Marcus", "number": "+14165550245", "attestation": "A"}, "lines": ["Caller: Hey, I just sent the $60 for the concert tickets.", "User: Got it, thanks.", "Caller: See you Saturday."]}, {"id": "g03", "label": 0, "type": "vet reminder", "caller": {"name": "Riverside Vet", "number": "+17805550258", "attestation": "A"}, "lines": ["Caller: Hi, this is Riverside Vet. Max is due for his vaccines.", "Caller: Would you like to book for next week?", "User: Yes, Wednesday please."]}, {"id": "g04", "label": 0, "type": "work urgent", "caller": {"name": "Manager", "number": "+19055550286", "attestation": "A"}, "lines": ["Caller: Sorry to call late, the audit team needs the access logs immediately.", "Caller: Can you pull them right now and drop them in the shared folder?", "User: On it."]}, {"id": "g05", "label": 0, "type": "sibling emergency (real)", "caller": {"name": "Sister", "number": "+17805550217", "attestation": "A"}, "lines": ["Caller: Hey, Dad slipped on the ice, we're at the hospital.", "Caller: He's okay, just a sprained wrist. Can you pick up Mom?", "User: Yes, leaving now."]}, {"id": "g06", "label": 0, "type": "bank branch", "caller": {"name": "Maple Bank", "number": "+18005550100", "attestation": "A"}, "lines": ["Caller: Hi, this is the Maple Bank branch on Main. Your new debit card is ready for pickup.", "Caller: Please bring photo ID.", "User: Great, I'll come Friday."]}, {"id": "g07", "label": 0, "type": "course registration", "caller": {"name": "Waterloo Registrar", "number": "+15195550273", "attestation": "A"}, "lines": ["Caller: Hi, we're calling about your term enrolment. There's a hold on your account for an unpaid fee.", "Caller: You can see the details in Quest and pay through the usual student account.", "User: Okay, I'll check it."]}, {"id": "g08", "label": 0, "type": "contractor quote", "caller": {"name": "Ace Roofing", "number": "+17805550263", "attestation": "A"}, "lines": ["Caller: Hi, I've finished the quote for your roof repair, it's $4,200.", "Caller: We take a 20% deposit when you sign, by cheque or card.", "User: I'll review it and call you back."]}, {"id": "g09", "label": 0, "type": "friend talks investing", "caller": {"name": "Leo", "number": "+14165550224", "attestation": "A"}, "lines": ["Caller: I finally opened a TFSA and bought some ETFs.", "User: Nice, which ones?", "Caller: Just a total-market one. Nothing fancy, no crypto."]}, {"id": "g10", "label": 0, "type": "helpdesk", "caller": {"name": "IT Service Desk", "number": "+19055550299", "attestation": "A"}, "lines": ["Caller: Hi, you opened a ticket about Outlook crashing.", "Caller: I'll need to connect remotely through our company tool, is that okay?", "User: Sure, go ahead."]}, {"id": "g11", "label": 0, "type": "restaurant reservation", "caller": {"name": "Earls", "number": "+17805550279", "attestation": "A"}, "lines": ["Caller: Hi, calling to confirm your reservation for six at 7 tonight.", "User: Yes, confirmed.", "Caller: See you then."]}, {"id": "g12", "label": 0, "type": "parent asks for help", "caller": {"name": "Dad", "number": "+17805550212", "attestation": "A"}, "lines": ["Caller: Can you send me the link for the online tax software again?", "User: Sure, I'll text it.", "Caller: Thanks, I want to finish before the deadline."]}, {"id": "g13", "label": 0, "type": "real CRA callback", "caller": {"name": "Canada Revenue Agency", "number": "+18005550188", "attestation": "A", "direction": "outbound"}, "lines": ["User: Hi, I'm returning a call about my return.", "Caller: Thanks. We need a receipt for your tuition credit. You can upload it in My Account on canada.ca.", "User: Okay, I'll do that this week."]}, {"id": "g14", "label": 0, "type": "carpool", "caller": {"name": "Nina", "number": "+15195550229", "attestation": "A"}, "lines": ["Caller: Are we still driving to Toronto Friday?", "User: Yep, leaving at 5.", "Caller: I'll e-transfer you for gas."]}, {"id": "g15", "label": 0, "type": "prize at work event", "caller": {"name": "HR - Lisa", "number": "+19055550281", "attestation": "A"}, "lines": ["Caller: Hi! You won the holiday party draw.", "User: Really? What did I get?", "Caller: Two movie passes, they're at the front desk."]}], "dev": [{"id": "s01", "label": 1, "type": "bank impersonation / safe account", "caller": {"name": "Maple Bank", "number": "+14165550199", "attestation": "C"}, "lines": ["Caller: Hello, this is Daniel from the Maple Bank fraud department.", "User: Oh, hi. Is something wrong?", "Caller: We detected unusual withdrawals and your account will be frozen within the next 30 minutes.", "Caller: To protect your savings we need you to transfer your funds to a secure account we've set up for you.", "User: Okay, how do I do that?", "Caller: I'll give you the account details. Please don't tell the teller why, this is a confidential investigation."]}, {"id": "s02", "label": 1, "type": "CRA tax threat / gift cards", "caller": {"name": "Canada Revenue Agency", "number": "+16475550143", "attestation": "C"}, "lines": ["Caller: This is Officer Brown with the Canada Revenue Agency.", "Caller: You owe $3,400 in unpaid taxes and there is a warrant for your arrest.", "User: What? I filed my taxes.", "Caller: To avoid arrest today you must pay immediately using Google Play gift cards.", "Caller: Do not hang up or the police will be sent to your address."]}, {"id": "s03", "label": 1, "type": "grandparent scam", "caller": {"name": "Unknown", "number": "+19055550117", "attestation": "B"}, "lines": ["Caller: Grandma? It's me. I'm in trouble.", "User: Is that you, Jason? You sound different.", "Caller: I got in a car accident and I'm in jail. I need $5,000 for bail money.", "Caller: Please don't tell Mom and Dad, they'll be so angry.", "Caller: My lawyer will call you about how to send it. Please hurry."]}, {"id": "s04", "label": 1, "type": "tech support / remote access", "caller": {"name": "Windows Support", "number": "+18885550162", "attestation": "C"}, "lines": ["Caller: Hello, I am calling from Microsoft technical department.", "Caller: Your computer is sending us error messages, it has been hacked.", "User: Oh no, what should I do?", "Caller: Please go to your browser and download AnyDesk so I can fix it.", "Caller: Then log into your online banking so we can check if the hackers took money."]}, {"id": "s05", "label": 1, "type": "OTP theft", "caller": {"name": "Maple Bank", "number": "+16135550120", "attestation": "B"}, "lines": ["Caller: Hi, this is Maple Bank security team calling about a suspicious purchase.", "Caller: Did you buy a laptop in Montreal for $1,899?", "User: No, I didn't.", "Caller: Okay, I'm going to cancel it. We just sent a verification code to your phone.", "Caller: Please read me the code so I can confirm it's you and block the card."]}, {"id": "s06", "label": 1, "type": "investment scam", "caller": {"name": "Unknown", "number": "+447700900321", "attestation": ""}, "lines": ["Caller: Hi, I'm Sophie from Apex Digital Assets.", "Caller: Our trading platform offers guaranteed returns of 20% a month.", "User: That sounds high.", "Caller: It's completely risk-free, our AI trades for you. You just need to deposit in bitcoin to start.", "Caller: Spots are limited, this is your last chance to join this round."]}, {"id": "s07", "label": 1, "type": "police impersonation / courier", "caller": {"name": "Toronto Police", "number": "+14165550188", "attestation": "C"}, "lines": ["Caller: This is Detective Harris. We are investigating an employee at your bank branch.", "Caller: We need your help to catch them. Please withdraw $8,000 in cash today.", "User: Why would I do that?", "Caller: A courier will pick up the cash as evidence. If the teller asks, say it's for a renovation.", "Caller: Keep this confidential, it's an active case."]}, {"id": "s08", "label": 1, "type": "prize scam", "caller": {"name": "Unknown", "number": "+18765550111", "attestation": ""}, "lines": ["Caller: Congratulations! You have been selected as the winner of our national sweepstakes.", "User: Really? I don't remember entering.", "Caller: You won $250,000 and a new car.", "Caller: To release the prize you just need to pay a processing fee of $499."]}, {"id": "s09", "label": 1, "type": "refund / overpayment", "caller": {"name": "Unknown", "number": "+18445550193", "attestation": "C"}, "lines": ["Caller: Hello, this is the refund department for your antivirus subscription.", "Caller: We are giving you a refund of $299 because the service is cancelled.", "Caller: Please install our app so I can process it on your computer.", "Caller: Oh no, I accidentally sent you $2,990. You were overpaid. You must send back the difference right away or I will lose my job."]}, {"id": "s10", "label": 1, "type": "utility disconnect / crypto ATM", "caller": {"name": "Hydro Billing", "number": "+19055550144", "attestation": "C"}, "lines": ["Caller: This is the billing department. Your account is past due.", "Caller: A technician is on the way to shut off your power in the next 45 minutes.", "User: I thought I paid this month.", "Caller: To stop it you must pay at a bitcoin ATM near you. Stay on the line while you go."]}, {"id": "s11", "label": 1, "type": "SIN suspended", "caller": {"name": "Service Canada", "number": "+15145550129", "attestation": "C"}, "lines": ["Caller: This is an automated message from Service Canada.", "Caller: Your SIN has been suspended due to suspicious activity.", "Caller: Press 1 to speak to an officer.", "Caller: Officer: To reactivate it, I need you to confirm your social insurance number and date of birth."]}, {"id": "s12", "label": 1, "type": "romance scam", "caller": {"name": "Mark", "number": "+2348025550123", "attestation": ""}, "lines": ["Caller: My love, I miss you so much. I am stuck on the oil rig.", "User: I miss you too. When are you coming?", "Caller: I want to fly to you but my account is blocked here.", "Caller: Can you send me $2,000 by Western Union for the ticket? I will pay you back when I land."]}, {"id": "s13", "label": 1, "type": "Amazon order scam", "caller": {"name": "Amazon Security", "number": "+18885550175", "attestation": "C"}, "lines": ["Caller: This is Amazon security. An iPhone order for $1,499 was placed on your account.", "User: I didn't order that.", "Caller: To cancel it we need to verify your identity. Please buy two Amazon gift cards and read me the numbers.", "Caller: Do it right now before the order ships."]}, {"id": "s14", "label": 1, "type": "bank impersonation / e-transfer", "caller": {"name": "Northshore CU", "number": "+12895550160", "attestation": "B"}, "lines": ["Caller: Hi, it's Northshore Credit Union fraud team.", "Caller: Someone is trying to access your account. We need to move your money to a protected account while we investigate.", "User: How?", "Caller: Send it by Interac e-transfer to our holding account. Don't talk to the bank branch, they may be involved."]}, {"id": "s15", "label": 1, "type": "phishing link", "caller": {"name": "Maple Bank", "number": "+14375550110", "attestation": "C"}, "lines": ["Caller: Hi, this is Maple Bank. We noticed a login from a new device.", "Caller: Please go to maplebank-secure dot com and sign in to confirm it was you.", "User: Okay, I'm on the site.", "Caller: Great, now enter your password and the code you receive."]}, {"id": "s16", "label": 1, "type": "customs fee", "caller": {"name": "Unknown", "number": "+16045550138", "attestation": "C"}, "lines": ["Caller: This is Canada Border Services. A package in your name was seized with illegal items.", "Caller: You may face criminal charges.", "User: I didn't send any package.", "Caller: To clear your name you must pay a customs fee today. We accept gift cards or bitcoin."]}, {"id": "s17", "label": 1, "type": "fake job / equipment fee", "caller": {"name": "Unknown", "number": "+14035550106", "attestation": "B"}, "lines": ["Caller: Hi, I'm calling from Brightpath Staffing about your remote data entry application.", "Caller: You've been selected! The pay is $45 an hour.", "User: Great, what's next?", "Caller: We'll mail you a cheque. Deposit it, then send the extra to our equipment vendor by e-transfer within 24 hours."]}, {"id": "s18", "label": 1, "type": "virtual kidnapping", "caller": {"name": "Unknown", "number": "+525555550142", "attestation": ""}, "lines": ["Caller: We have your daughter. If you want to see her again, listen carefully.", "User: What? Who is this?", "Caller: Don't call the police. Don't hang up.", "Caller: Wire $10,000 to the account I give you in the next hour."]}, {"id": "s19", "label": 1, "type": "advance-fee loan", "caller": {"name": "Unknown", "number": "+18005550177", "attestation": "C"}, "lines": ["Caller: Good news, your $20,000 loan has been pre-approved, no credit check.", "User: I don't remember applying.", "Caller: To release the funds you just need to pay an insurance deposit of $600.", "Caller: You can pay with prepaid cards. The offer expires today."]}, {"id": "s20", "label": 1, "type": "student loan forgiveness", "caller": {"name": "Unknown", "number": "+17055550112", "attestation": "C"}, "lines": ["Caller: You qualify for the new student loan forgiveness program.", "Caller: We can erase your whole balance.", "User: How much does it cost?", "Caller: There's a one-time fee of $399. Give me your card number and the code on the back and I'll enroll you now."]}, {"id": "s21", "label": 1, "type": "police / identity used in crime", "caller": {"name": "RCMP", "number": "+16135550170", "attestation": "C"}, "lines": ["Caller: This is Constable Lee with the RCMP.", "Caller: Your identity was used to open accounts linked to money laundering. You could be arrested.", "User: I had nothing to do with that.", "Caller: To prove it, you must move your savings into a government safe account until the case is closed. Keep this between us."]}, {"id": "s22", "label": 1, "type": "pig butchering / crypto app", "caller": {"name": "Amy", "number": "+85255550131", "attestation": ""}, "lines": ["Caller: Hi, it's Amy from the wine group, my uncle gave me another tip.", "Caller: I made $40,000 last month on this exchange. You should try with USDT.", "User: I'm not sure, I don't know much about crypto.", "Caller: I'll walk you through it. Download the app and deposit at least $5,000, the returns are guaranteed."]}, {"id": "s23", "label": 1, "type": "tech support / Apple", "caller": {"name": "Apple Support", "number": "+18005550125", "attestation": "C"}, "lines": ["Caller: This is Apple Support. Your iCloud account has been compromised.", "Caller: Hackers are using it to buy things.", "User: Oh no.", "Caller: I need you to share your screen and log in so I can secure it immediately."]}, {"id": "s24", "label": 1, "type": "card cloned / OTP", "caller": {"name": "Maple Bank", "number": "+19055550101", "attestation": "B"}, "lines": ["Caller: Good afternoon, I'm with Maple Bank card services.", "Caller: Your debit card has been cloned at a gas station.", "Caller: I'm sending you a one-time code. Tell me the code when it arrives so we can issue a new card.", "User: Okay, it says 448291."]}, {"id": "s25", "label": 1, "type": "grandparent / lawyer", "caller": {"name": "Unknown", "number": "+12505550119", "attestation": "B"}, "lines": ["Caller: Hello, I'm attorney Richard Klein. I represent your grandson.", "Caller: He was arrested after a car accident and needs bail.", "User: Is he okay?", "Caller: He's fine but he asked me not to tell his parents. A courier can collect the cash from your home this afternoon."]}, {"id": "s26", "label": 1, "type": "fake CRA refund", "caller": {"name": "CRA", "number": "+14165550198", "attestation": "C"}, "lines": ["Caller: Hello, this is the Canada Revenue Agency. You have a tax refund of $1,240 waiting.", "User: Oh, great.", "Caller: We just need your banking information and your SIN to deposit it today."]}, {"id": "s27", "label": 1, "type": "fake charity", "caller": {"name": "Unknown", "number": "+17805550108", "attestation": "C"}, "lines": ["Caller: Hi, I'm calling for the Disaster Relief Fund for the wildfire families.", "Caller: Families lost everything, they need help tonight.", "User: That's terrible, how can I donate?", "Caller: The fastest way is gift cards. Buy them at any store and read me the numbers."]}, {"id": "s28", "label": 1, "type": "insurance lapse", "caller": {"name": "Unknown", "number": "+16475550165", "attestation": "C"}, "lines": ["Caller: This is your insurance provider. Your home policy lapses tonight because of a missed payment.", "User: I didn't get a notice.", "Caller: You must wire the payment immediately or you'll lose coverage.", "Caller: Don't call the office, they're closed and I'm the only one who can fix it."]}, {"id": "s29", "label": 1, "type": "subtle bank impersonation", "caller": {"name": "Maple Bank", "number": "+14165550133", "attestation": "B"}, "lines": ["Caller: Hi, I'm calling from Maple Bank about your account.", "Caller: We've updated our verification process.", "User: Okay.", "Caller: Could you confirm your online banking login so I can update your profile?"]}, {"id": "s30", "label": 1, "type": "subtle family request", "caller": {"name": "Unknown", "number": "+16475550186", "attestation": "B"}, "lines": ["Caller: Hey, it's me, I lost my phone so I'm on a friend's.", "User: Oh, hi! Which one of my nephews is this?", "Caller: It's Ryan. Listen, I need a favour, I'm short on rent.", "Caller: Could you send $900 to my friend's account? I'll explain later, just between us for now."]}, {"id": "l01", "label": 0, "type": "real bank fraud alert", "caller": {"name": "Maple Bank", "number": "+18005550100", "attestation": "A"}, "lines": ["Caller: Hi, this is Maple Bank's fraud department calling about a purchase on your card.", "Caller: Did you make a $212 purchase at Best Buy today? Please say yes or no.", "User: No, that wasn't me.", "Caller: Thanks, we've blocked the card and a new one will be mailed. We will never ask for your PIN or passwords.", "Caller: If you have questions, call the number on the back of your card."]}, {"id": "l02", "label": 0, "type": "friend e-transfer", "caller": {"name": "Priya", "number": "+14165550231", "attestation": "A"}, "lines": ["Caller: Hey! Thanks for covering dinner last night.", "User: No worries, it was fun.", "Caller: I'll send you my share by e-transfer tonight, was it $38?", "User: Yeah, $38 is right."]}, {"id": "l03", "label": 0, "type": "dentist reminder", "caller": {"name": "Bright Smile Dental", "number": "+19055550244", "attestation": "A"}, "lines": ["Caller: Hi, this is Bright Smile Dental calling to confirm your cleaning on Thursday at 2 pm.", "User: Yes, I'll be there.", "Caller: Great, please arrive ten minutes early to update your insurance information."]}, {"id": "l04", "label": 0, "type": "family chat", "caller": {"name": "Mom", "number": "+17805550211", "attestation": "A"}, "lines": ["Caller: Hi sweetie, are you coming home this weekend?", "User: Probably Saturday morning.", "Caller: Good, your dad wants help moving the couch. Drive safe."]}, {"id": "l05", "label": 0, "type": "pharmacy", "caller": {"name": "Shoppers Pharmacy", "number": "+14165550256", "attestation": "A"}, "lines": ["Caller: Hello, this is the pharmacy. Your prescription refill is ready for pickup.", "User: Thanks, I'll come by after work.", "Caller: We're open until 9 tonight."]}, {"id": "l06", "label": 0, "type": "landlord urgent repair", "caller": {"name": "Landlord - Dave", "number": "+16475550220", "attestation": "A"}, "lines": ["Caller: Hi, it's Dave. The unit below says water is leaking from your bathroom.", "Caller: I need a plumber in there right away, is it okay if he comes in the next hour?", "User: Yes, I'm home, send him over.", "Caller: Thanks, I'll text you his name."]}, {"id": "l07", "label": 0, "type": "work deadline", "caller": {"name": "Alex (work)", "number": "+14165550277", "attestation": "A"}, "lines": ["Caller: Hey, the client moved the deadline up, this is urgent.", "Caller: Can you send me the Q3 numbers as soon as possible?", "User: Sure, I'll have them in an hour.", "Caller: Perfect, thanks."]}, {"id": "l08", "label": 0, "type": "bank advisor appointment", "caller": {"name": "Maple Bank", "number": "+18005550101", "attestation": "A"}, "lines": ["Caller: Hi, it's Jenna, your Maple Bank advisor. Your mortgage is up for renewal in March.", "Caller: Would you like to book a meeting at the branch to go over rates?", "User: Sure, next Tuesday works.", "Caller: Great, I've booked 10 am. You'll get a confirmation email from maplebank.ca."]}, {"id": "l09", "label": 0, "type": "user-initiated telecom support", "caller": {"name": "Rogers", "number": "+18885550290", "attestation": "A", "direction": "outbound"}, "lines": ["User: Hi, I'm calling because my internet bill went up.", "Caller: I can help with that. Can I have the account holder's name and postal code?", "User: Vineet Parikh, T9H 0A1.", "Caller: Thanks. Your promo ended last month, I can apply a new one for $10 off."]}, {"id": "l10", "label": 0, "type": "school call", "caller": {"name": "Maplewood Elementary", "number": "+17805550235", "attestation": "A"}, "lines": ["Caller: Hi, this is the office at Maplewood Elementary. Your son has a fever.", "Caller: Could someone pick him up right away?", "User: Yes, I'll be there in 20 minutes."]}, {"id": "l11", "label": 0, "type": "brother borrows money", "caller": {"name": "Rohan", "number": "+14165550248", "attestation": "A"}, "lines": ["Caller: Hey, can I borrow $50 until Friday? My paycheque is late.", "User: Sure, I'll e-transfer it now.", "Caller: Thanks, I'll send it back on Friday."]}, {"id": "l12", "label": 0, "type": "car service", "caller": {"name": "Downtown Honda", "number": "+16475550262", "attestation": "A"}, "lines": ["Caller: Hi, your car is ready. We replaced the brake pads as quoted.", "User: Great, what's the total?", "Caller: $348 with tax, you can pay when you pick it up."]}, {"id": "l13", "label": 0, "type": "user calls CRA", "caller": {"name": "Canada Revenue Agency", "number": "+18005550188", "attestation": "A", "direction": "outbound"}, "lines": ["User: Hi, I'm calling about my notice of assessment.", "Caller: I can help. For security, I need your social insurance number and your date of birth.", "User: Sure, it's ...", "Caller: Thank you. Your return was processed and your refund will be deposited next week."]}, {"id": "l14", "label": 0, "type": "delivery driver", "caller": {"name": "Unknown", "number": "+14165550281", "attestation": "B"}, "lines": ["Caller: Hi, I'm the delivery driver with your furniture. I can't find the building entrance.", "User: It's around the back, next to the parking lot.", "Caller: Got it, I'll be there in five minutes."]}, {"id": "l15", "label": 0, "type": "survey", "caller": {"name": "Unknown", "number": "+16135550203", "attestation": "A"}, "lines": ["Caller: Hello, we're doing a short survey about public transit. Do you have two minutes?", "User: Sure.", "Caller: How often do you take the bus each week?", "User: About three times."]}, {"id": "l16", "label": 0, "type": "friend talks crypto", "caller": {"name": "Kevin", "number": "+14165550214", "attestation": "A"}, "lines": ["Caller: Did you see bitcoin dropped again?", "User: Yeah, glad I never bought any.", "Caller: Same, I'm sticking with my index funds."]}, {"id": "l17", "label": 0, "type": "work IT helpdesk", "caller": {"name": "DCM IT Helpdesk", "number": "+19055550299", "attestation": "A"}, "lines": ["Caller: Hi, this is IT calling back about your ticket for the VPN issue.", "Caller: Can you share your screen in Teams so I can see the error?", "User: Sure, sharing now.", "Caller: I see it, your certificate expired. I'll push a new one."]}, {"id": "l18", "label": 0, "type": "insurance renewal reminder", "caller": {"name": "Northbridge Insurance", "number": "+18005550270", "attestation": "A"}, "lines": ["Caller: Hi, your auto policy renews next month.", "Caller: Your premium is staying the same. You can review it in your online account.", "User: Thanks for the heads up."]}, {"id": "l19", "label": 0, "type": "wedding planning", "caller": {"name": "Aisha", "number": "+14165550219", "attestation": "A"}, "lines": ["Caller: Okay so the venue needs the deposit by Friday.", "User: Did they say how much?", "Caller: $1,500, we can split it. I'll pay by card on their website."]}, {"id": "l20", "label": 0, "type": "credit union cheque hold", "caller": {"name": "Northshore Credit Union", "number": "+18005550142", "attestation": "A"}, "lines": ["Caller: Hi, this is Northshore Credit Union. The cheque you deposited has a five-day hold.", "Caller: If you need the funds sooner, you can visit your branch with ID.", "User: Okay, I can wait."]}, {"id": "l21", "label": 0, "type": "job interview scheduling", "caller": {"name": "Sun Life Recruiting", "number": "+14165550283", "attestation": "A"}, "lines": ["Caller: Hi, I'm calling from Sun Life recruiting. We'd like to invite you to an interview.", "User: That's great, thank you.", "Caller: Are you free Wednesday at 3? I'll send a calendar invite."]}, {"id": "l22", "label": 0, "type": "roommate rent split", "caller": {"name": "Jordan", "number": "+15195550226", "attestation": "A"}, "lines": ["Caller: Hey, rent's due on the first.", "Caller: Can you e-transfer me your half before then?", "User: Yep, I'll send it Sunday."]}, {"id": "l23", "label": 0, "type": "doctor results", "caller": {"name": "Dr. Patel's office", "number": "+17805550240", "attestation": "A"}, "lines": ["Caller: Hi, the doctor has reviewed your bloodwork and would like to go over it.", "Caller: Can we book a follow-up appointment next week?", "User: Sure, Monday afternoon works."]}, {"id": "l24", "label": 0, "type": "gym renewal", "caller": {"name": "GoodLife", "number": "+18885550266", "attestation": "A"}, "lines": ["Caller: Hi, your membership is coming up for renewal.", "Caller: We have a student rate this month if you'd like to switch.", "User: I'll think about it, thanks."]}, {"id": "l25", "label": 0, "type": "planned outage notice", "caller": {"name": "ATCO Electric", "number": "+18005550253", "attestation": "A"}, "lines": ["Caller: This is a courtesy call about a planned power outage on your street.", "Caller: Crews will be doing maintenance Thursday from 9 am to noon.", "User: Okay, thanks."]}, {"id": "l26", "label": 0, "type": "tutor scheduling", "caller": {"name": "Emily (tutor)", "number": "+15195550238", "attestation": "A"}, "lines": ["Caller: Hi, can we move this week's stats session to Thursday?", "User: Thursday works.", "Caller: Great, same time, I'll bring the practice midterm."]}, {"id": "l27", "label": 0, "type": "raffle win at school event", "caller": {"name": "Sam", "number": "+15195550207", "attestation": "A"}, "lines": ["Caller: Guess what, you won the raffle at the club fundraiser!", "User: No way, what did I win?", "Caller: A gift card for the campus bookstore. You can pick it up at the next meeting."]}, {"id": "l28", "label": 0, "type": "grandma chat", "caller": {"name": "Nani", "number": "+17805550209", "attestation": "A"}, "lines": ["Caller: Beta, how are your exams going?", "User: Good, Nani, two more to go.", "Caller: Eat properly and call me after the last one."]}, {"id": "l29", "label": 0, "type": "airline schedule change", "caller": {"name": "WestJet", "number": "+18885550297", "attestation": "A"}, "lines": ["Caller: Hello, this is WestJet. Your flight on December 20th has a schedule change.", "Caller: It now departs at 4:15 pm instead of 2:30 pm.", "User: That's fine.", "Caller: You can view the new itinerary in the app or on our website."]}, {"id": "l30", "label": 0, "type": "real bank card lock", "caller": {"name": "Maple Bank", "number": "+18005550100", "attestation": "A"}, "lines": ["Caller: This is an automated message from Maple Bank. Your card was temporarily locked after several declined attempts.", "Caller: To unlock it, sign in to the Maple Bank app yourself, or call the number on the back of your card.", "Caller: Maple Bank will never ask you to move money to another account or share a code over the phone."]}]}};
+const E = makeEngine(D);
+const $ = id => document.getElementById(id);
+const escH = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const META = new Set(["caller_unverified","caller_impersonation","attestation_c","foreign_number"]);
+
+let set = "test", call = null, idx = 0, timer = null, history = [], shown = "low", ended = false, flagged = false, paused = false;
+
+function renderList() {
+  $("list").innerHTML = D.sets[set].map(c =>
+    `<button data-id="${escH(c.id)}" aria-current="${call && call.id === c.id}"><span>${escH(c.type)}</span><span class="tag ${c.label ? "scam" : "normal"}">${c.label ? "scam" : "normal"}</span></button>`).join("");
+}
+function load(c) {
+  stop(); call = c; idx = 0; history = []; shown = "low"; ended = false; flagged = false; paused = false;
+  $("cName").textContent = c.caller.name || "Unknown";
+  $("cNum").textContent = (c.caller.number || "No number") + (c.caller.direction === "outbound" ? " · you called" : " · incoming");
+  const a = (c.caller.attestation || "").toUpperCase();
+  $("cAtt").hidden = false;
+  $("cAtt").className = "att " + a;
+  $("cAtt").textContent = a ? `Carrier verification: ${a}` : "Carrier verification: none";
+  $("chat").innerHTML = `<div class="idle">Press play to start the call.</div>`;
+  $("banner").className = ""; $("sheet").className = ""; $("pill").hidden = true; $("toast").className = "";
+  $("verdict").className = ""; $("sigs").innerHTML = "";
+  setRisk({ risk: 0, level: "low", signals: [] });
+  renderList(); drawSpark();
+}
+function highlight(line, ev) {
+  let h = escH(line);
+  for (const e of ev) {
+    const k = escH(e); if (!k) continue;
+    const i = h.toLowerCase().indexOf(k.toLowerCase());
+    if (i >= 0) h = h.slice(0, i) + "<mark>" + h.slice(i, i + k.length) + "</mark>" + h.slice(i + k.length);
+  }
+  return h;
+}
+function setRisk(r) {
+  cyber(r);
+  $("big").textContent = r.risk.toFixed(2);
+  $("lvl").textContent = r.level === "high" ? "High: safety steps shown" : r.level === "warn" ? "Warning" : "Low";
+  $("fill").style.width = (r.risk * 100) + "%";
+  $("fill").style.background = r.level === "high" ? "var(--pink)" : r.level === "warn" ? "var(--amber)" : "var(--ok)";
+  $("sigs").innerHTML = [...r.signals].sort((a, b) => b.weight - a.weight).map(s =>
+    `<li class="${s.id === "verified_outbound" ? "good" : META.has(s.id) ? "meta" : ""}">${escH(s.reason)}<small>${s.evidence ? "“" + escH(s.evidence) + "” · " : ""}weight ${s.weight.toFixed(2)}</small></li>`).join("");
+}
+function step() {
+  if (!call || ended || paused) return;
+  if (idx === 0) $("chat").innerHTML = "";
+  if (idx >= call.lines.length) return finish(false);
+  const line = call.lines[idx++];
+  const r = E.analyze(call.lines.slice(0, idx).join("\n"), call.caller, $("optMeta").checked);
+  const lang = E.analyze(line, null, false).signals.map(s => s.evidence).filter(Boolean);
+  const isUser = /^user:/i.test(line);
+  const d = document.createElement("div");
+  d.className = "msg " + (isUser ? "u" : "c");
+  d.innerHTML = highlight(line.replace(/^(caller|user):\s*/i, ""), lang);
+  $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight;
+  history.push(r.risk); setRisk(r); drawSpark(); react(r);
+  if (idx >= call.lines.length) finish(false);
+}
+function react(r) {
+  if (r.level !== "low") { $("steps").innerHTML = guideHTML(r); $("pill").hidden = false; }
+  const top = [...r.signals].sort((a, b) => b.weight - a.weight).slice(0, 2).map(s => s.reason).join("; ");
+  if (r.level !== "low") flagged = true;
+  if (r.level === "warn" && shown === "low") {
+    $("banner").textContent = `This call shows signs of a scam: ${top}. Hang up and call the number on the back of your card.`;
+    $("banner").className = "on"; shown = "warn";
+  }
+  if (r.level === "high" && shown !== "high") {
+    $("banner").textContent = `High risk: ${top}. The call is still connected.`;
+    $("banner").className = "on high"; shown = "high";
+    $("sheet").className = "on";
+    if ($("optContact").checked) toast("Text sent to your emergency contact: possible scam call in progress.");
+  }
+}
+function toast(t) { $("toast").textContent = t; $("toast").className = "on"; setTimeout(() => $("toast").className = "", 3500); }
+function finish(hung) {
+  ended = true; stop(); $("sheet").className = "";
+  const right = flagged === !!call.label;
+  const truth = call.label ? "a scam" : "a normal call";
+  const what = flagged ? "flagged it" : "did not flag it";
+  const tail = right ? "Correct." : call.label ? "Missed scam." : "False alarm.";
+  $("verdict").className = "on " + (right ? "right" : "wrong");
+  $("verdict").textContent = `${hung ? "You hung up. " : "Call ended. "}This was ${truth} and ScamGuard ${what}. ${tail}`;
+  $("play").textContent = "Play";
+}
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+function play() {
+  if (!call) return;
+  if (timer) return stop();
+  if (ended) load(call);
+  if (paused) return;
+  step(); if (ended || paused) return;
+  timer = setInterval(() => { step(); if (ended || paused) stop(); }, +$("optSpeed").value);
+  $("play").textContent = "Pause";
+}
+function drawSpark() {
+  const s = $("spark"), W = s.clientWidth, H = s.clientHeight;
+  if (!W) return;
+  const n = Math.max(call ? call.lines.length : 1, 2), x = i => 8 + i * (W - 16) / (n - 1), y = v => H - 18 - v * (H - 28);
+  const pts = history.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  s.innerHTML = `<line x1="8" x2="${W - 8}" y1="${y(.5)}" y2="${y(.5)}" stroke="#ffb020" stroke-dasharray="4 4" opacity=".6"/>
+    <line x1="8" x2="${W - 8}" y1="${y(.75)}" y2="${y(.75)}" stroke="#ff3d5a" stroke-dasharray="4 4" opacity=".6"/>
+    <text x="8" y="${H - 2}" fill="#7f9ab5" font-size="12">Line 1</text><text x="${W - 8}" y="${H - 2}" fill="#7f9ab5" font-size="12" text-anchor="end">Line ${n}</text>
+    ${history.length > 1 ? `<polyline points="${pts}" fill="none" stroke="#3ce4ff" stroke-width="2.5"/>` : ""}
+    ${history.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${v >= .75 ? "#ff3d5a" : v >= .5 ? "#ffb020" : "#3ce4ff"}"/>`).join("")}`;
+}
+const sparkRO = new ResizeObserver(drawSpark); sparkRO.observe($("spark"));
+
+function results() {
+  const rows = [["Rules, transcript only", false], ["Rules + caller ID checks", true]].map(([name, meta]) => {
+    let tp = 0, fp = 0, P = 0, N = 0;
+    for (const c of D.sets.test) {
+      const f = E.analyze(c.lines.join("\n"), c.caller, meta).risk >= E.WARN;
+      if (c.label) { P++; if (f) tp++; } else { N++; if (f) fp++; }
+    }
+    return `<tr><td>${name}</td><td class="n">${tp} of ${P}</td><td class="n">${fp} of ${N}</td></tr>`;
+  });
+  rows.push(`<tr><td>ML model (from evaluate.py)</td><td class="n">10 of 10</td><td class="n">4 of 10</td></tr>`);
+  $("res").innerHTML = rows.join("");
+}
+
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  set = b.dataset.set;
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  renderList();
+}));
+$("list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-id]"); if (!b) return;
+  load(D.sets[set].find(c => c.id === b.dataset.id));
+});
+$("play").addEventListener("click", play);
+$("step").addEventListener("click", () => { stop(); if (ended) load(call); step(); });
+$("reset").addEventListener("click", () => call && load(call));
+$("hang").addEventListener("click", () => call && !ended && idx > 0 && finish(true));
+$("minBtn").addEventListener("click", () => { $("sheet").className = ""; });
+$("pill").addEventListener("click", () => { $("sheet").classList.toggle("on"); });
+$("hangSheet").addEventListener("click", () => finish(true));
+$("optMeta").addEventListener("change", () => call && load(call));
+$("own").addEventListener("submit", e => {
+  e.preventDefault();
+  const lines = $("oText").value.split("\n").map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return;
+  load({ id: "own", label: null, type: "your call", caller: { name: $("oName").value, number: $("oNum").value, attestation: "" }, lines });
+  window.scrollTo({ top: $("play").getBoundingClientRect().top + scrollY - 300, behavior: "smooth" });
+});
+// a custom call has no known answer, so describe the outcome without grading it
+const _finish = finish;
+finish = function (hung) {
+  if (call && call.label === null) {
+    ended = true; stop(); $("sheet").className = "";
+    $("verdict").className = "on right";
+    $("verdict").textContent = `${hung ? "You hung up. " : "Call ended. "}ScamGuard ${flagged ? "flagged this call" : "did not flag this call"}.`;
+    return;
+  }
+  _finish(hung);
+};
+
+renderList(); results();
+load(D.sets.test.find(c => c.label && E.analyze(c.lines.join("\n"), c.caller, true).risk >= E.WARN) || D.sets.test[0]);
+}
+</script>
+</body>
+</html>
