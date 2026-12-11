@@ -41,7 +41,8 @@ class LabBackground {
   private t = 0;
   private points: Point[] = [];
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  /** Pass a market layer to draw candlesticks in place of the scatter plot. */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly market?: MarketBackground) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D not supported');
     this.ctx = ctx;
@@ -95,6 +96,9 @@ class LabBackground {
     for (let y = 0; y < H; y += major) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
     ctx.stroke();
 
+    // Finance layer: candlestick chart over the engineering grid
+    if (this.market) this.market.draw(false);
+
     // Live sensor trace, like an oscilloscope, across the lower third
     const base = H * 0.78, amp = H * 0.06;
     ctx.strokeStyle = 'rgba(56,214,255,.32)';
@@ -112,7 +116,8 @@ class LabBackground {
     ctx.lineWidth = 1 * dpr;
     ctx.beginPath(); ctx.moveTo(sx, base - amp * 1.6); ctx.lineTo(sx, base + amp * 1.6); ctx.stroke();
 
-    // Scatter plot with a regression line in the upper right
+    // Scatter plot with a regression line in the upper right (engineering-only view)
+    if (this.market) return;
     const px = W * 0.72, py = H * 0.1, pw = W * 0.25, ph = H * 0.26;
     const toX = (v: number): number => px + v * pw;
     const toY = (v: number): number => py + (1 - v) * ph;
@@ -140,7 +145,7 @@ class MarketBackground {
   private candles: Candle[] = [];
   private offset = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(private readonly canvas: HTMLCanvasElement, standalone = true) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D not supported');
     this.ctx = ctx;
@@ -150,8 +155,10 @@ class MarketBackground {
       this.candles.push(MarketBackground.candle(price, next));
       price = next;
     }
-    this.resize();
-    addEventListener('resize', () => { this.resize(); if (reduceMotion) this.draw(); });
+    if (standalone) {
+      this.resize();
+      addEventListener('resize', () => { this.resize(); if (reduceMotion) this.draw(); });
+    }
   }
 
   private static candle(open: number, close: number): Candle {
@@ -168,11 +175,11 @@ class MarketBackground {
     loop();
   }
 
-  private draw(): void {
+  draw(clear = true): void {
     const { ctx } = this;
     const W = this.canvas.width, H = this.canvas.height, dpr = devicePixelRatio;
     const cw = 22 * dpr, count = Math.ceil(W / cw) + 2;
-    ctx.clearRect(0, 0, W, H);
+    if (clear) ctx.clearRect(0, 0, W, H);
 
     if (!reduceMotion) this.offset += 0.25 * dpr;
     if (this.offset >= cw) {
@@ -215,7 +222,9 @@ class MarketBackground {
 }
 
 const canvas = $<HTMLCanvasElement>('stars');
-if (variant === 'fintech') new MarketBackground(canvas).start(); else new LabBackground(canvas).start();
+// Vercel address: engineering grid and sensor trace with a finance candlestick layer
+if (variant === 'fintech') new LabBackground(canvas, new MarketBackground(canvas, false)).start();
+else new LabBackground(canvas).start();
 
 /* ---------- Typed tagline ---------- */
 function typeLoop(target: HTMLElement, lines: string[]): void {

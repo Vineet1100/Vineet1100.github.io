@@ -50,10 +50,11 @@ export const variants: Record<Variant, VariantContent> = {
     labels: ['Data', 'Engineering', 'Hardware'],
     tickerMark: '\u25CF',
   },
+  // Same home page as 'lab'; only the colours and background differ (see styles.css and main.ts)
   fintech: {
-    lead: 'I work where data, finance and security meet. Currently a Cyber Security Analyst at DCM and a Data Analyst at Vankadel.',
-    labels: ['Data', 'Finance', 'Security'],
-    tickerMark: '\u25B2',
+    lead: 'I turn data into decisions across analytics, engineering and hardware. Currently a Cyber Security Analyst at DCM and a Data Analyst at Vankadel.',
+    labels: ['Data', 'Engineering', 'Hardware'],
+    tickerMark: '\u25CF',
   },
 };
 

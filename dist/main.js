@@ -27,8 +27,10 @@ $('li2').href = LINKEDIN_URL;
     $('ticker').innerHTML = once + once;
 }
 class LabBackground {
-    constructor(canvas) {
+    /** Pass a market layer to draw candlesticks in place of the scatter plot. */
+    constructor(canvas, market) {
         this.canvas = canvas;
+        this.market = market;
         this.t = 0;
         this.points = [];
         const ctx = canvas.getContext('2d');
@@ -97,6 +99,9 @@ class LabBackground {
             ctx.lineTo(W, y);
         }
         ctx.stroke();
+        // Finance layer: candlestick chart over the engineering grid
+        if (this.market)
+            this.market.draw(false);
         // Live sensor trace, like an oscilloscope, across the lower third
         const base = H * 0.78, amp = H * 0.06;
         ctx.strokeStyle = 'rgba(56,214,255,.32)';
@@ -119,7 +124,9 @@ class LabBackground {
         ctx.moveTo(sx, base - amp * 1.6);
         ctx.lineTo(sx, base + amp * 1.6);
         ctx.stroke();
-        // Scatter plot with a regression line in the upper right
+        // Scatter plot with a regression line in the upper right (engineering-only view)
+        if (this.market)
+            return;
         const px = W * 0.72, py = H * 0.1, pw = W * 0.25, ph = H * 0.26;
         const toX = (v) => px + v * pw;
         const toY = (v) => py + (1 - v) * ph;
@@ -141,7 +148,7 @@ class LabBackground {
     }
 }
 class MarketBackground {
-    constructor(canvas) {
+    constructor(canvas, standalone = true) {
         this.canvas = canvas;
         this.candles = [];
         this.offset = 0;
@@ -155,9 +162,11 @@ class MarketBackground {
             this.candles.push(MarketBackground.candle(price, next));
             price = next;
         }
-        this.resize();
-        addEventListener('resize', () => { this.resize(); if (reduceMotion)
-            this.draw(); });
+        if (standalone) {
+            this.resize();
+            addEventListener('resize', () => { this.resize(); if (reduceMotion)
+                this.draw(); });
+        }
     }
     static candle(open, close) {
         return [open, close, Math.max(open, close) + Math.random() * 2, Math.min(open, close) - Math.random() * 2];
@@ -171,11 +180,12 @@ class MarketBackground {
             requestAnimationFrame(loop); };
         loop();
     }
-    draw() {
+    draw(clear = true) {
         const { ctx } = this;
         const W = this.canvas.width, H = this.canvas.height, dpr = devicePixelRatio;
         const cw = 22 * dpr, count = Math.ceil(W / cw) + 2;
-        ctx.clearRect(0, 0, W, H);
+        if (clear)
+            ctx.clearRect(0, 0, W, H);
         if (!reduceMotion)
             this.offset += 0.25 * dpr;
         if (this.offset >= cw) {
@@ -228,8 +238,9 @@ class MarketBackground {
     }
 }
 const canvas = $('stars');
+// Vercel address: engineering grid and sensor trace with a finance candlestick layer
 if (variant === 'fintech')
-    new MarketBackground(canvas).start();
+    new LabBackground(canvas, new MarketBackground(canvas, false)).start();
 else
     new LabBackground(canvas).start();
 /* ---------- Typed tagline ---------- */
