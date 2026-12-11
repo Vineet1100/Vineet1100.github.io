@@ -35,6 +35,28 @@ export interface Company {
 
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/vineet-parikh-424a0824b';
 
+/** Which focus the site shows: vineetparikh.vercel.app shows 'fintech', every other address shows 'lab'. */
+export type Variant = 'lab' | 'fintech';
+
+export interface VariantContent {
+  lead: string;
+  labels: [string, string, string];
+  tickerMark: string;
+}
+
+export const variants: Record<Variant, VariantContent> = {
+  lab: {
+    lead: 'I turn data into decisions across analytics, engineering and hardware. Currently a Cyber Security Analyst at DCM and a Data Analyst at Vankadel.',
+    labels: ['Data', 'Engineering', 'Hardware'],
+    tickerMark: '\u25CF',
+  },
+  fintech: {
+    lead: 'I work where data, finance and security meet. Currently a Cyber Security Analyst at DCM and a Data Analyst at Vankadel.',
+    labels: ['Data', 'Finance', 'Security'],
+    tickerMark: '\u25B2',
+  },
+};
+
 export const roles: string[] = ['Math + Business @ University of Waterloo'];
 
 export const jobs: Job[] = [

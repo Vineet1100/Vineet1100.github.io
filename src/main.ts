@@ -1,5 +1,5 @@
-import { LINKEDIN_URL, roles, jobs, projects, categories, skills, companies } from './data.js';
-import type { ProjectCategory } from './data.js';
+import { LINKEDIN_URL, roles, jobs, projects, categories, skills, companies, variants } from './data.js';
+import type { ProjectCategory, Variant } from './data.js';
 
 /** Find an element by id, failing loudly if the markup changed. */
 function $<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -17,13 +17,19 @@ function replay(el: HTMLElement, cls: string): void {
 
 const reduceMotion: boolean = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/* ---------- Site variant (set in index.html from the address) ---------- */
+const variant: Variant = document.documentElement.dataset.skin === 'fintech' ? 'fintech' : 'lab';
+const content = variants[variant];
+$('lead').textContent = content.lead;
+content.labels.forEach((label, i) => { $(`ol${i + 1}`).textContent = label; });
+
 /* ---------- Links ---------- */
 $<HTMLAnchorElement>('li1').href = LINKEDIN_URL;
 $<HTMLAnchorElement>('li2').href = LINKEDIN_URL;
 
 /* ---------- Company ticker ---------- */
 {
-  const once = companies.map(c => `<span>${c.name}<b>●</b><i>${c.role}</i></span>`).join('').repeat(3);
+  const once = companies.map(c => `<span>${c.name}<b>${content.tickerMark}</b><i>${c.role}</i></span>`).join('').repeat(3);
   $('ticker').innerHTML = once + once;
 }
 
@@ -126,7 +132,90 @@ class LabBackground {
   }
 }
 
-new LabBackground($<HTMLCanvasElement>('stars')).start();
+/* ---------- Market background ---------- */
+type Candle = [open: number, close: number, high: number, low: number];
+
+class MarketBackground {
+  private readonly ctx: CanvasRenderingContext2D;
+  private candles: Candle[] = [];
+  private offset = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D not supported');
+    this.ctx = ctx;
+    let price = 50;
+    for (let i = 0; i < 160; i++) {
+      const next = price + (Math.random() - 0.45) * 4;
+      this.candles.push(MarketBackground.candle(price, next));
+      price = next;
+    }
+    this.resize();
+    addEventListener('resize', () => { this.resize(); if (reduceMotion) this.draw(); });
+  }
+
+  private static candle(open: number, close: number): Candle {
+    return [open, close, Math.max(open, close) + Math.random() * 2, Math.min(open, close) - Math.random() * 2];
+  }
+
+  private resize(): void {
+    this.canvas.width = innerWidth * devicePixelRatio;
+    this.canvas.height = innerHeight * devicePixelRatio;
+  }
+
+  start(): void {
+    const loop = (): void => { this.draw(); if (!reduceMotion) requestAnimationFrame(loop); };
+    loop();
+  }
+
+  private draw(): void {
+    const { ctx } = this;
+    const W = this.canvas.width, H = this.canvas.height, dpr = devicePixelRatio;
+    const cw = 22 * dpr, count = Math.ceil(W / cw) + 2;
+    ctx.clearRect(0, 0, W, H);
+
+    if (!reduceMotion) this.offset += 0.25 * dpr;
+    if (this.offset >= cw) {
+      this.offset -= cw;
+      const last = this.candles[this.candles.length - 1][1];
+      this.candles.push(MarketBackground.candle(last, last + (Math.random() - 0.45) * 4));
+      this.candles.shift();
+    }
+
+    const visible = this.candles.slice(-count);
+    let lo = Infinity, hi = -Infinity;
+    for (const c of visible) { lo = Math.min(lo, c[3]); hi = Math.max(hi, c[2]); }
+    const y = (v: number): number => H * 0.92 - (v - lo) / (hi - lo || 1) * H * 0.6;
+
+    ctx.strokeStyle = 'rgba(25,230,140,.05)';
+    ctx.lineWidth = 1;
+    for (let gy = 0; gy < H; gy += 60 * dpr) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+    visible.forEach(([open, close, high, low], i) => {
+      const x = i * cw - this.offset;
+      const colour = close >= open ? 'rgba(25,230,140,.22)' : 'rgba(255,92,92,.18)';
+      ctx.strokeStyle = colour; ctx.fillStyle = colour;
+      ctx.beginPath(); ctx.moveTo(x + cw / 2, y(high)); ctx.lineTo(x + cw / 2, y(low)); ctx.stroke();
+      const top = y(Math.max(open, close)), bottom = y(Math.min(open, close));
+      ctx.fillRect(x + cw * 0.2, top, cw * 0.6, Math.max(2, bottom - top));
+    });
+
+    // Smoothed trend line
+    ctx.strokeStyle = 'rgba(245,196,81,.35)';
+    ctx.lineWidth = 2 * dpr;
+    ctx.beginPath();
+    let avg = 0;
+    visible.forEach(([, close], i) => {
+      avg = i ? avg * 0.85 + close * 0.15 : close;
+      const x = i * cw - this.offset + cw / 2;
+      if (i) ctx.lineTo(x, y(avg)); else ctx.moveTo(x, y(avg));
+    });
+    ctx.stroke();
+  }
+}
+
+const canvas = $<HTMLCanvasElement>('stars');
+if (variant === 'fintech') new MarketBackground(canvas).start(); else new LabBackground(canvas).start();
 
 /* ---------- Typed tagline ---------- */
 function typeLoop(target: HTMLElement, lines: string[]): void {

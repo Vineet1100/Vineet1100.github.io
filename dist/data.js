@@ -1,5 +1,17 @@
 // Content for the portfolio. Edit this file to change what the site shows.
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/vineet-parikh-424a0824b';
+export const variants = {
+    lab: {
+        lead: 'I turn data into decisions across analytics, engineering and hardware. Currently a Cyber Security Analyst at DCM and a Data Analyst at Vankadel.',
+        labels: ['Data', 'Engineering', 'Hardware'],
+        tickerMark: '\u25CF',
+    },
+    fintech: {
+        lead: 'I work where data, finance and security meet. Currently a Cyber Security Analyst at DCM and a Data Analyst at Vankadel.',
+        labels: ['Data', 'Finance', 'Security'],
+        tickerMark: '\u25B2',
+    },
+};
 export const roles = ['Math + Business @ University of Waterloo'];
 export const jobs = [
     { org: 'DCM', title: 'Cyber Security Analyst', where: 'Brampton, Canada',
