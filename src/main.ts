@@ -23,34 +23,29 @@ $<HTMLAnchorElement>('li2').href = LINKEDIN_URL;
 
 /* ---------- Company ticker ---------- */
 {
-  const once = companies.map(c => `<span>${c.name}<b>▲</b><i>${c.role}</i></span>`).join('').repeat(3);
+  const once = companies.map(c => `<span>${c.name}<b>●</b><i>${c.role}</i></span>`).join('').repeat(3);
   $('ticker').innerHTML = once + once;
 }
 
-/* ---------- Market background ---------- */
-type Candle = [open: number, close: number, high: number, low: number];
+/* ---------- Lab background: engineering grid, live sensor trace, data scatter ---------- */
+interface Point { x: number; y: number; }
 
-class MarketBackground {
+class LabBackground {
   private readonly ctx: CanvasRenderingContext2D;
-  private candles: Candle[] = [];
-  private offset = 0;
+  private t = 0;
+  private points: Point[] = [];
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D not supported');
     this.ctx = ctx;
-    let price = 50;
-    for (let i = 0; i < 160; i++) {
-      const next = price + (Math.random() - 0.45) * 4;
-      this.candles.push(MarketBackground.candle(price, next));
-      price = next;
+    // Noisy linear data for the scatter plot and its fitted line
+    for (let i = 0; i < 70; i++) {
+      const x = Math.random();
+      this.points.push({ x, y: 0.25 + 0.5 * x + (Math.random() - 0.5) * 0.22 });
     }
     this.resize();
     addEventListener('resize', () => { this.resize(); if (reduceMotion) this.draw(); });
-  }
-
-  private static candle(open: number, close: number): Candle {
-    return [open, close, Math.max(open, close) + Math.random() * 2, Math.min(open, close) - Math.random() * 2];
   }
 
   private resize(): void {
@@ -63,53 +58,75 @@ class MarketBackground {
     loop();
   }
 
+  /** Least-squares fit of the scatter points. */
+  private fit(): { slope: number; intercept: number } {
+    const n = this.points.length;
+    const mx = this.points.reduce((s, p) => s + p.x, 0) / n;
+    const my = this.points.reduce((s, p) => s + p.y, 0) / n;
+    let num = 0, den = 0;
+    for (const p of this.points) { num += (p.x - mx) * (p.y - my); den += (p.x - mx) ** 2; }
+    const slope = num / (den || 1);
+    return { slope, intercept: my - slope * mx };
+  }
+
   private draw(): void {
     const { ctx } = this;
     const W = this.canvas.width, H = this.canvas.height, dpr = devicePixelRatio;
-    const cw = 22 * dpr, count = Math.ceil(W / cw) + 2;
+    if (!reduceMotion) this.t += 0.012;
     ctx.clearRect(0, 0, W, H);
 
-    if (!reduceMotion) this.offset += 0.25 * dpr;
-    if (this.offset >= cw) {
-      this.offset -= cw;
-      const last = this.candles[this.candles.length - 1][1];
-      this.candles.push(MarketBackground.candle(last, last + (Math.random() - 0.45) * 4));
-      this.candles.shift();
-    }
-
-    const visible = this.candles.slice(-count);
-    let lo = Infinity, hi = -Infinity;
-    for (const c of visible) { lo = Math.min(lo, c[3]); hi = Math.max(hi, c[2]); }
-    const y = (v: number): number => H * 0.92 - (v - lo) / (hi - lo || 1) * H * 0.6;
-
-    ctx.strokeStyle = 'rgba(25,230,140,.05)';
+    // Engineering graph paper: minor and major grid lines
+    const minor = 24 * dpr, major = minor * 5;
     ctx.lineWidth = 1;
-    for (let gy = 0; gy < H; gy += 60 * dpr) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(56,214,255,.035)';
+    ctx.beginPath();
+    for (let x = 0; x < W; x += minor) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = 0; y < H; y += minor) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(56,214,255,.07)';
+    ctx.beginPath();
+    for (let x = 0; x < W; x += major) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = 0; y < H; y += major) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
 
-    visible.forEach(([open, close, high, low], i) => {
-      const x = i * cw - this.offset;
-      const colour = close >= open ? 'rgba(25,230,140,.22)' : 'rgba(255,92,92,.18)';
-      ctx.strokeStyle = colour; ctx.fillStyle = colour;
-      ctx.beginPath(); ctx.moveTo(x + cw / 2, y(high)); ctx.lineTo(x + cw / 2, y(low)); ctx.stroke();
-      const top = y(Math.max(open, close)), bottom = y(Math.min(open, close));
-      ctx.fillRect(x + cw * 0.2, top, cw * 0.6, Math.max(2, bottom - top));
-    });
-
-    // Smoothed trend line
-    ctx.strokeStyle = 'rgba(245,196,81,.35)';
+    // Live sensor trace, like an oscilloscope, across the lower third
+    const base = H * 0.78, amp = H * 0.06;
+    ctx.strokeStyle = 'rgba(56,214,255,.32)';
     ctx.lineWidth = 2 * dpr;
     ctx.beginPath();
-    let avg = 0;
-    visible.forEach(([, close], i) => {
-      avg = i ? avg * 0.85 + close * 0.15 : close;
-      const x = i * cw - this.offset + cw / 2;
-      if (i) ctx.lineTo(x, y(avg)); else ctx.moveTo(x, y(avg));
+    for (let x = 0; x <= W; x += 4 * dpr) {
+      const u = x / W * 14 + this.t * 3;
+      const y = base - amp * (Math.sin(u) * 0.7 + Math.sin(u * 2.7 + 1.3) * 0.25 + Math.sin(u * 7.1) * 0.05);
+      if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+    // Scanning cursor on the trace
+    const sx = ((this.t * 0.08) % 1) * W;
+    ctx.strokeStyle = 'rgba(255,168,46,.25)';
+    ctx.lineWidth = 1 * dpr;
+    ctx.beginPath(); ctx.moveTo(sx, base - amp * 1.6); ctx.lineTo(sx, base + amp * 1.6); ctx.stroke();
+
+    // Scatter plot with a regression line in the upper right
+    const px = W * 0.72, py = H * 0.1, pw = W * 0.25, ph = H * 0.26;
+    const toX = (v: number): number => px + v * pw;
+    const toY = (v: number): number => py + (1 - v) * ph;
+    this.points.forEach((p, i) => {
+      const wobble = reduceMotion ? 0 : Math.sin(this.t * 2 + i) * 0.004;
+      ctx.fillStyle = 'rgba(56,214,255,.28)';
+      ctx.beginPath(); ctx.arc(toX(p.x), toY(p.y + wobble), 2.2 * dpr, 0, Math.PI * 2); ctx.fill();
     });
+    const { slope, intercept } = this.fit();
+    const reveal = reduceMotion ? 1 : Math.min(1, (this.t % 8) / 2);
+    ctx.strokeStyle = 'rgba(255,168,46,.45)';
+    ctx.lineWidth = 2 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(toX(0), toY(intercept));
+    ctx.lineTo(toX(reveal), toY(intercept + slope * reveal));
     ctx.stroke();
   }
 }
 
-new MarketBackground($<HTMLCanvasElement>('stars')).start();
+new LabBackground($<HTMLCanvasElement>('stars')).start();
 
 /* ---------- Typed tagline ---------- */
 function typeLoop(target: HTMLElement, lines: string[]): void {

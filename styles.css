@@ -156,24 +156,24 @@ input[type=range]{width:100%;accent-color:var(--cy);height:32px}
 #cursor{position:fixed;width:340px;height:340px;margin:-170px 0 0 -170px;border-radius:50%;pointer-events:none;z-index:0;background:radial-gradient(circle,rgba(var(--cyr),.09),transparent 65%);transition:transform .08s linear;left:0;top:0}
 @media(hover:none){#cursor{display:none}}
 @media(prefers-reduced-motion:reduce){.stag{opacity:1;transform:none}#cursor,#scan{display:none}}
-/* ---- fintech skin ---- */
-:root[data-skin=fintech]{--cyr:25,230,140;--mgr:245,196,81;--cy:#19e68c;--mg:#f5c451;--bg:#040b09;--bgtop:#0b2a20;--panel:rgba(8,24,19,.75);--line:rgba(25,230,140,.2);--ink:#eafff5;--soft:#8fb5a6;--hfont:"Space Grotesk";--bfont:"IBM Plex Sans";--glow:0 0 16px rgba(25,230,140,.3)}
-:root[data-skin=fintech] body::after{display:none}
-:root[data-skin=fintech] .hero h1{animation:none;letter-spacing:-.02em;font-weight:700}
-:root[data-skin=fintech] .hud{border-radius:12px;background-image:none}
-:root[data-skin=fintech] .btn,:root[data-skin=fintech] .tab{clip-path:none;border-radius:10px}
-:root[data-skin=fintech] .chip,:root[data-skin=fintech] .sk,:root[data-skin=fintech] .tag{border-radius:999px}
-:root[data-skin=fintech] .panel li::before{transform:none;border-radius:50%}
-:root[data-skin=fintech] .orbit [fill="#00e5ff"]{fill:var(--cy)}
-:root[data-skin=fintech] .orbit [stroke="#00e5ff"]{stroke:var(--cy)}
-:root[data-skin=fintech] .orbit [fill="#ff2bd6"]{fill:var(--mg)}
-:root[data-skin=fintech] .orbit [stroke="#ff2bd6"]{stroke:var(--mg)}
-:root[data-skin=fintech] .orbit [stop-color="#00e5ff"]{stop-color:var(--cy)}
+/* ---- lab skin (data + engineering) ---- */
+:root[data-skin=lab]{--cyr:56,214,255;--mgr:255,168,46;--cy:#38d6ff;--mg:#ffa82e;--bg:#060a10;--bgtop:#0e1d2e;--panel:rgba(10,18,30,.78);--line:rgba(56,214,255,.18);--ink:#eaf4ff;--soft:#8ea3bb;--hfont:"Space Grotesk";--bfont:"IBM Plex Sans";--glow:0 0 16px rgba(56,214,255,.28)}
+:root[data-skin=lab] body::after{display:none}
+:root[data-skin=lab] .hero h1{animation:none;letter-spacing:-.02em;font-weight:700}
+:root[data-skin=lab] .hud{border-radius:12px;background-image:none}
+:root[data-skin=lab] .btn,:root[data-skin=lab] .tab{clip-path:none;border-radius:10px}
+:root[data-skin=lab] .chip,:root[data-skin=lab] .sk,:root[data-skin=lab] .tag{border-radius:999px}
+:root[data-skin=lab] .panel li::before{transform:none;border-radius:50%}
+:root[data-skin=lab] .orbit [fill="#00e5ff"]{fill:var(--cy)}
+:root[data-skin=lab] .orbit [stroke="#00e5ff"]{stroke:var(--cy)}
+:root[data-skin=lab] .orbit [fill="#ff2bd6"]{fill:var(--mg)}
+:root[data-skin=lab] .orbit [stroke="#ff2bd6"]{stroke:var(--mg)}
+:root[data-skin=lab] .orbit [stop-color="#00e5ff"]{stop-color:var(--cy)}
 .skin{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
 .skin button{font:inherit;font-size:13px;font-weight:600;border:0;background:transparent;color:var(--soft);padding:0 12px;min-height:32px;border-radius:999px;cursor:pointer}
 .skin button.on{background:var(--cy);color:#04060d}
 .ticker{display:none;overflow:hidden;border-bottom:1px solid var(--line);background:rgba(var(--cyr),.05);white-space:nowrap}
-:root[data-skin=fintech] .ticker{display:block}
+:root[data-skin=lab] .ticker{display:block}
 .ticker-in{display:inline-flex;gap:56px;padding:9px 0;animation:tick 35s linear infinite;font-size:13px;font-weight:600}
 .ticker-in span{color:var(--ink);font-size:14px}.ticker-in i{font-style:normal;color:var(--soft);font-weight:500;margin-left:8px}.ticker-in b{color:var(--cy);margin-left:6px}
 @keyframes tick{to{transform:translateX(-50%)}}
