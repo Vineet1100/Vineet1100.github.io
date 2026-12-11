@@ -198,7 +198,8 @@ class MarketBackground {
     ctx.lineWidth = 1;
     for (let gy = 0; gy < H; gy += 60 * dpr) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
 
-    visible.forEach(([open, close, high, low], i) => {
+    // Candlesticks only on the standalone market view; the layered view keeps just the trend line
+    if (clear) visible.forEach(([open, close, high, low], i) => {
       const x = i * cw - this.offset;
       const colour = close >= open ? 'rgba(25,230,140,.22)' : 'rgba(255,92,92,.18)';
       ctx.strokeStyle = colour; ctx.fillStyle = colour;

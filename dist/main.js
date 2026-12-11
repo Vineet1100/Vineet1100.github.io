@@ -209,18 +209,20 @@ class MarketBackground {
             ctx.lineTo(W, gy);
             ctx.stroke();
         }
-        visible.forEach(([open, close, high, low], i) => {
-            const x = i * cw - this.offset;
-            const colour = close >= open ? 'rgba(25,230,140,.22)' : 'rgba(255,92,92,.18)';
-            ctx.strokeStyle = colour;
-            ctx.fillStyle = colour;
-            ctx.beginPath();
-            ctx.moveTo(x + cw / 2, y(high));
-            ctx.lineTo(x + cw / 2, y(low));
-            ctx.stroke();
-            const top = y(Math.max(open, close)), bottom = y(Math.min(open, close));
-            ctx.fillRect(x + cw * 0.2, top, cw * 0.6, Math.max(2, bottom - top));
-        });
+        // Candlesticks only on the standalone market view; the layered view keeps just the trend line
+        if (clear)
+            visible.forEach(([open, close, high, low], i) => {
+                const x = i * cw - this.offset;
+                const colour = close >= open ? 'rgba(25,230,140,.22)' : 'rgba(255,92,92,.18)';
+                ctx.strokeStyle = colour;
+                ctx.fillStyle = colour;
+                ctx.beginPath();
+                ctx.moveTo(x + cw / 2, y(high));
+                ctx.lineTo(x + cw / 2, y(low));
+                ctx.stroke();
+                const top = y(Math.max(open, close)), bottom = y(Math.min(open, close));
+                ctx.fillRect(x + cw * 0.2, top, cw * 0.6, Math.max(2, bottom - top));
+            });
         // Smoothed trend line
         ctx.strokeStyle = 'rgba(245,196,81,.35)';
         ctx.lineWidth = 2 * dpr;

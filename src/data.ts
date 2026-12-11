@@ -53,7 +53,7 @@ export const variants: Record<Variant, VariantContent> = {
   // Same home page as 'lab'; only the colours and background differ (see styles.css and main.ts)
   fintech: {
     lead: 'I turn data into decisions across analytics, engineering and hardware. Currently a Cyber Security Analyst at DCM and a Data Analyst at Vankadel.',
-    labels: ['Data', 'Engineering', 'Hardware'],
+    labels: ['Data', 'Finance', 'Security'],
     tickerMark: '\u25CF',
   },
 };
