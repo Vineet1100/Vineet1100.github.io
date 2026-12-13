@@ -88,13 +88,16 @@ export const projects: Project[] = [
    tags:['Python','scikit-learn','JavaScript','Web Speech API']},
   {name:'PayeeShield', cat:'Fraud', kind:'Fintech · Fraud prevention', link:'https://github.com/Vineet1100/PayeeShield',
    desc:'Flags anomalous purchase patterns across 400+ payment logs with a pandas pipeline on SQLite and scikit-learn anomaly models. Biometric identity scans and a one-time CVV that rotates every 2 minutes caught 100% of simulated attacks, tracked on a live Streamlit dashboard.',
-   tags:['Python','pandas','scikit-learn','SQLite','Streamlit','Claude']},
+   tags:['Python','SQL','pandas','scikit-learn','Flask','FastAPI','SQLite','Streamlit']},
+  {name:'AML Transaction Monitor', cat:'Fraud', kind:'Compliance \u00b7 AML', link:'https://github.com/Vineet1100/fintrac-aml-etl-detector',
+   desc:'Cleans a messy bank transaction log into typed Parquet and flags structuring, money mule pass-through and sudden account drains against FINTRAC and BSA/AML reporting thresholds. Caught all 6 planted illicit transactions at 85.7% precision while sending only 0.14% of activity to review, and a threshold sweep across 400,000+ transactions backs a rule tuning memo for a Fraud & Disputes team.',
+   tags:['Python','pandas','NumPy','PyArrow','Streamlit']},
   {name:'StabiliKnee', cat:'ML', kind:'MakeUofT Hackathon', badge:'3rd place', link:'https://github.com/Vineet1100/StabiliKnee',
    desc:'TinyML knee stabilization model trained on 2,500+ data points per test, with C++ movement thresholds, under 30 ms latency and a 70% cut in dislocation risk in live testing. 1,100+ synthetic stress-pattern points from the Gemini API reduced false alarms by 85%.',
    tags:['C++','TinyML','Gemini API']},
   {name:'Robo_6ix', cat:'Robotics', kind:'Autonomy · Simulation', link:'https://github.com/Vineet1100/Robo_6ix',
    desc:'A digital prototype of a self-driving robotaxi that navigates downtown Toronto, dodges pedestrians and streetcars, picks riders up right at their door, and learns from every trip.',
-   tags:['Python','Flask']},
+   tags:['Python','JavaScript','Flask','pandas','NumPy','scikit-learn']},
   {name:'PID Auto-Tuner', cat:'Robotics', kind:'Machine Data',
    desc:'Python script that parses LemLib sensor logs after every test run and computes Ziegler-Nichols constants, so PID tuning is based on data instead of guesswork.',
    tags:['Python','NumPy','Control theory']}
@@ -110,7 +113,7 @@ export const categories: Record<'All' | ProjectCategory, string> = {
 
 export const skills: SkillGroup[] = [
   { title: 'Languages', items: ['Python', 'SQL', 'C++', 'TypeScript'] },
-  { title: 'Libraries', items: ['pandas', 'NumPy', 'Requests', 'BeautifulSoup', 'scikit-learn', 'Streamlit', 'Flask', 'pdfplumber', 'openpyxl'] },
+  { title: 'Libraries', items: ['pandas', 'NumPy', 'Requests', 'BeautifulSoup', 'scikit-learn', 'Streamlit', 'Flask', 'FastAPI', 'PyArrow', 'pdfplumber', 'openpyxl'] },
   { title: 'Databases & cloud', items: ['PostgreSQL', 'SQLite', 'Azure', 'Git & GitHub'] },
   { title: 'Dashboarding', items: ['Power BI', 'Excel'] },
   { title: 'Tools', items: ['Microsoft Office', 'ServiceNow', 'Arctic Wolf', 'Cisco', 'Fortinet', 'Palo Alto Networks'] },
